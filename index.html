@@ -6,453 +6,70 @@
 <title>Now playing on the speaker: lyrics demo</title>
 <link rel="icon" href="data:,">
 <style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #fff;
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; color: #fff;
   font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
-/* Scene is laid out at a fixed 1932 x 1050 and scaled as one unit by JS to fit the window. */
-#scene { position: absolute; left: 50%; top: 50%; width: 1932px; height: 1050px; transform-origin: 50% 50%; }
 
-/* The iPad: 1024 x 768 screen inside a 56 px bezel, home button in the bottom bezel. Its bottom edge rests centred on the speaker's top face. */
-#ipad { position: absolute; left: 398px; top: 0; width: 1136px; height: 880px; box-sizing: border-box; padding: 56px;
-  border-radius: 64px; background: linear-gradient(160deg, #e2e2e6, #b9bac0 60%, #9d9ea6);
-  box-shadow: inset 0 0 0 2px #8c8e96, 0 30px 60px rgba(0,0,0,0.55); }
-#ipad::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 40px; height: 40px; margin-left: -20px; box-sizing: border-box; border-radius: 50%; border: 3px solid #8e9097; }
-#screen { position: relative; width: 1024px; height: 768px; overflow: hidden; border-radius: 10px; background: #000; }
+/* The scene is one 1600 x 914 unit, the aspect of scene-speaker.jpg, and is scaled as a whole to fit the window. */
+#scene { position: absolute; left: 50%; top: 50%; width: 1600px; height: 914px; transform-origin: 50% 50%;
+  background: #14120f url(scene-speaker.jpg) 0 0 / 100% 100% no-repeat; }
 
-/* The speaker: wide and low, fabric grille on the front, round control on the top face. */
-#speaker { position: absolute; left: 0; top: 880px; width: 1932px; height: 170px; border-radius: 0 0 40px 40px / 0 0 28px 28px; }
-#speaker .top { position: absolute; left: 0; top: 0; width: 1932px; height: 34px; border-radius: 40px 40px 0 0 / 14px 14px 0 0;
-  background: linear-gradient(#5b5e66, #41444b); }
-#speaker .front { position: absolute; left: 0; top: 34px; width: 1932px; height: 136px; border-radius: 0 0 40px 40px / 0 0 28px 28px;
-  background-color: #2e3136;
-  background-image: radial-gradient(circle, rgba(0,0,0,0.55) 1.4px, transparent 1.8px), radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1.4px);
-  background-size: 7px 7px, 7px 7px; background-position: 0 0, 3px 3px;
-  box-shadow: inset 0 -10px 24px rgba(0,0,0,0.45); }
-#knob { position: absolute; left: 1760px; top: 4px; width: 28px; height: 28px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #9ea1a8, #3c3f46 70%); box-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+/* The iPad is drawn in its own 1112 x 916 unit box (body 1112 x 856, stand 60 below) and scaled from the
+   bottom centre, which sits on the speaker's top face at scene (821, 393). The screen is the real page at
+   1024 x 768, so the scale only changes its size, never its layout. */
+#rig { position: absolute; left: 265px; top: -523px; width: 1112px; height: 916px; transform: scale(0.356); transform-origin: 50% 100%; }
+#body { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; box-sizing: border-box; border-radius: 58px;
+  background: linear-gradient(160deg, #1c1d20, #0b0b0c 55%, #060607);
+  box-shadow: inset 0 0 0 2px #2a2b2f, 0 6px 18px rgba(0,0,0,0.5); }
+#glass { position: absolute; left: 44px; top: 44px; width: 1024px; height: 768px; border-radius: 18px; overflow: hidden; background: #000; }
+#screen { display: block; width: 1024px; height: 768px; border: 0; }
+/* Home button on the right edge, because the iPad is landscape. */
+#home { position: absolute; left: 1073px; top: 411px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a3b40; }
+#stand { position: absolute; left: 376px; top: 856px; width: 360px; height: 60px; background: linear-gradient(#1d1e21, #050506);
+  clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%); }
+#contact { position: absolute; left: 326px; top: 900px; width: 460px; height: 28px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.7), rgba(0,0,0,0) 70%); }
 
-/* Glow: two sets cross-fade on track change. Each is a flat colour field stretched, plus three soft radial blobs on a rotating layer. */
-#glow-0, #glow-1 { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 2.5s ease; }
-#glow-0.on, #glow-1.on { opacity: 1; }
-.glow-bg { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; display: block; }
-.spin { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; animation: spin 120s linear infinite; }
-.blob { position: absolute; border-radius: 50%; opacity: 0.85; }
-.b1 { left: 8%; top: 12%; width: 58%; height: 58%; background: radial-gradient(circle closest-side, var(--c1), rgba(0,0,0,0)); animation: d1 75s ease-in-out infinite; }
-.b2 { left: 38%; top: 40%; width: 56%; height: 56%; background: radial-gradient(circle closest-side, var(--c2), rgba(0,0,0,0)); animation: d2 96s ease-in-out infinite; }
-.b3 { left: 18%; top: -4%; width: 50%; height: 50%; background: radial-gradient(circle closest-side, var(--c3), rgba(0,0,0,0)); animation: d3 110s ease-in-out infinite; }
-@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes d1 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(80px, -50px) scale(1.15); } 100% { transform: translate(0, 0) scale(1); } }
-@keyframes d2 { 0% { transform: translate(0, 0) scale(1.05); } 50% { transform: translate(-70px, 60px) scale(0.95); } 100% { transform: translate(0, 0) scale(1.05); } }
-@keyframes d3 { 0% { transform: translate(0, 0); } 50% { transform: translate(40px, 90px); } 100% { transform: translate(0, 0); } }
-@media (prefers-reduced-motion: reduce) {
-  .spin, .blob { animation: none; }
-}
-
-#shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-  background: linear-gradient(180deg, rgba(0,0,0,0) calc(100% - 110px), #000),
-    linear-gradient(90deg, rgba(0,0,0,0.45), rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.5)); }
-
-#cover { position: absolute; left: 72px; top: 76px; width: 360px; height: 360px; border-radius: 10px; box-shadow: 0 18px 50px rgba(0,0,0,0.5); background: #1b1c20; }
-#title { position: absolute; left: 72px; top: 456px; width: 380px; font-size: 34px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
-#artist { position: absolute; left: 72px; top: 502px; width: 380px; font-size: 22px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
-#album { position: absolute; left: 72px; top: 536px; width: 380px; font-size: 17px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
-
-/* Lyric window: current line 44px and opaque; lines scaled to 0.7 and faded by distance. */
-#lyr-window { position: absolute; left: 500px; top: 76px; width: 460px; height: 500px; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 390px, transparent 500px);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 390px, transparent 500px); }
-#lyr-track { position: absolute; left: 0; top: 0; width: 460px; transition: transform 0.8s ease-out; }
-.line { font-size: 44px; font-weight: 700; line-height: 1.22; padding: 12px 0; opacity: 0; transform-origin: 0 50%;
-  text-shadow: 0 2px 14px rgba(0,0,0,0.6); transition: transform 0.7s ease, opacity 0.7s ease; }
-.line.cur { opacity: 1; transform: scale(1); }
-.line.f1 { opacity: 0.5; transform: scale(0.7); }
-.line.f2 { opacity: 0.3; transform: scale(0.7); }
-.line.a1 { opacity: 0.6; transform: scale(0.7); }
-.line.a2 { opacity: 0.4; transform: scale(0.7); }
-.line.a3 { opacity: 0.25; transform: scale(0.7); }
-
-/* Player. */
-#player { position: absolute; left: 72px; top: 590px; width: 880px; height: 140px; }
-#prog { display: flex; align-items: center; height: 44px; }
-#elapsed, #total { flex: 0 0 auto; width: 60px; font-size: 16px; font-variant-numeric: tabular-nums; opacity: 0.85; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
-#total { text-align: right; }
-#bar { position: relative; flex: 1 1 auto; height: 44px; margin: 0 14px; cursor: pointer; border-radius: 6px; }
-#track { position: absolute; left: 0; right: 0; top: 19px; height: 6px; background: rgba(255,255,255,0.3); border-radius: 3px; }
-#fill { position: absolute; left: 0; top: 0; height: 6px; width: 0; background: #fff; border-radius: 3px; }
-#ctrl { display: flex; justify-content: center; align-items: center; height: 88px; margin-top: 6px; }
-.cbtn { position: relative; flex: 0 0 auto; width: 80px; height: 80px; margin: 0 18px; padding: 0; border: 0; border-radius: 28px;
-  background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.ico { display: block; width: 36px; height: 36px; }
-#play { width: 76px; height: 76px; margin: 0 18px; border-radius: 38px; background: #fff; color: #000; }
-#play .ico { width: 36px; height: 36px; }
-button:focus-visible, #bar:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#bar:focus-visible { outline-color: #fff; }
-
-#credits { position: absolute; left: 72px; top: 712px; width: 880px; font-size: 12px; opacity: 0.45; line-height: 1.4; }
+/* Outside the iPad, bottom-right of the browser page. Hidden until a track is known. */
+#credits { position: fixed; right: 12px; bottom: 10px; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.78);
+  background: rgba(0,0,0,0.42); padding: 5px 10px; border-radius: 6px; }
 #credits a { color: inherit; text-decoration: underline; }
+#credits a[hidden] { display: none; }
 </style>
 </head>
 <body>
 <div id="scene">
-  <div id="ipad">
-    <div id="screen">
-      <div id="glow-0"><img class="glow-bg" alt=""><div class="spin"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div></div>
-      <div id="glow-1"><img class="glow-bg" alt=""><div class="spin"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div></div>
-      <div id="shade"></div>
-      <img id="cover" alt="">
-      <div id="title"></div>
-      <div id="artist"></div>
-      <div id="album"></div>
-      <div id="lyr-window" role="region" aria-label="Lyrics"><div id="lyr-track"></div></div>
-      <div id="player">
-        <div id="prog">
-          <span id="elapsed">0:00</span>
-          <div id="bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="0:00"><div id="track"><div id="fill"></div></div></div>
-          <span id="total">0:30</span>
-        </div>
-        <div id="ctrl">
-          <button id="prev" class="cbtn" type="button" aria-label="Previous track"></button>
-          <button id="play" class="cbtn" type="button" aria-label="Play"></button>
-          <button id="next" class="cbtn" type="button" aria-label="Next track"></button>
-        </div>
-      </div>
-      <div id="credits">Song previews courtesy of Apple Music. <a id="store" href="#" target="_blank" rel="noopener" hidden>View in Apple Music</a></div>
+  <div id="rig">
+    <div id="body">
+      <div id="glass"><iframe id="screen" src="screen.html" title="Now playing" allow="autoplay" scrolling="no"></iframe></div>
+      <div id="home"></div>
     </div>
-  </div>
-  <div id="speaker">
-    <div class="top"></div>
-    <div class="front"></div>
-    <div id="knob"></div>
+    <div id="contact"></div>
+    <div id="stand"></div>
   </div>
 </div>
-<audio id="aud" preload="none"></audio>
+<div id="credits">Song previews courtesy of Apple Music. <a id="store" target="_blank" rel="noopener" hidden>View in Apple Music</a></div>
 <script>
 (function () {
   'use strict';
-  // Track config. The id is an Apple track id: the page finds that track live for the preview URL, cover and store link.
-  // term is the search text used to find it. The lyrics come live from LRCLIB.
-  // offset is where the 30 s preview starts inside the full song, in seconds.
-  // palette: three blob colours, then the base colour. Derived offline from the cover art.
-  var TRACKS = [
-    { id: '1422693816', term: 'Losing My Religion R.E.M.', title: 'Losing My Religion', artist: 'R.E.M.', album: 'In Time: The Best of R.E.M. 1988-2003', offset: 45.9, palette: ['#04b5c7', '#26a1af', '#1e5f67', '#0b2a2e'],
-      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/ee/70/06ee70ca-c0f6-783c-1935-e0be0f3228d4/mzaf_1437283987200939868.plus.aac.p.m4a',
-      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d4/9c/f6/d49cf63f-a412-5737-9392-1576c297b475/00888072396272.rgb.jpg/600x600bb.jpg' },
-    { id: '1097861842', term: 'No Surprises Radiohead', title: 'No Surprises', artist: 'Radiohead', album: 'OK Computer', offset: 29.6, palette: ['#99b8ca', '#bcdbeb', '#5b7182', '#2a3a46'],
-      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f0/2a/fa/f02afaad-0a7f-9ceb-1236-55ef3d388061/mzaf_10063872040766906863.plus.aac.p.m4a',
-      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/600x600bb.jpg' },
-    { id: '594061856', term: 'Dreams Fleetwood Mac', title: 'Dreams', artist: 'Fleetwood Mac', album: 'Rumours', offset: 39.6, palette: ['#e4e5e0', '#9fa0a1', '#fffce9', '#212327'],
-      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/37/e7/d437e72a-c41b-332c-f196-bee295a9d673/mzaf_11574904347171701919.plus.aac.p.m4a',
-      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/13/ba/4d13bac3-d3d5-7581-2c74-034219eadf2b/081227970949.jpg/600x600bb.jpg' }
-  ];
-  // The lookup endpoint (by id) drops its Access-Control-Allow-Origin header for browser user agents (checked 27 Nov 2026).
-  // The search endpoint sends the header for some origins only (not for file:// or null), so the page searches and picks the id.
-  // When the search fails, the hard-coded preview and artwork URLs above are used (captured 27 Nov 2026; they can go stale).
-  var SEARCH_URL = 'https://itunes.apple.com/search?country=gb&entity=song&limit=25&term=';
-  var LRCLIB_URL = 'https://lrclib.net/api/get?';
-  var PREVIEW_SECONDS = 30;
+  var scene = document.getElementById('scene');
+  var screen = document.getElementById('screen');
+  var store = document.getElementById('store');
 
-  var aud = document.getElementById('aud');
-  var $ = function (id) { return document.getElementById(id); };
-  var els = {
-    cover: $('cover'), title: $('title'), artist: $('artist'), album: $('album'),
-    win: $('lyr-window'), trk: $('lyr-track'), play: $('play'), prev: $('prev'), next: $('next'),
-    bar: $('bar'), fill: $('fill'), elapsed: $('elapsed'), total: $('total'), store: $('store')
-  };
-  var sets = [$('glow-0'), $('glow-1')];
-  var PLAY_ICON = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  var PAUSE_ICON = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
-  var PREV_ICON = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>';
-  var NEXT_ICON = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>';
-  els.prev.innerHTML = PREV_ICON;
-  els.next.innerHTML = NEXT_ICON;
-
-  // ready: the current track's preview URL is set, so play can start it. token: stops a slow fetch from overwriting a newer choice.
-  var st = { idx: -1, cur: -2, lines: [], setOn: 0, ready: false, token: 0 };
-  var cache = {};
-
-  function fmt(s) {
-    s = Math.max(0, Math.floor(s || 0));
-    var r = s % 60;
-    return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r;
-  }
-
-  // Duration of the preview as the browser reports it; the 30 s default covers the time before metadata loads.
-  function dur() {
-    return isFinite(aud.duration) && aud.duration > 0 ? aud.duration : PREVIEW_SECONDS;
-  }
-
-  // Scale the whole scene as one unit, on both axes, with a 12 px margin each side. Capped at 1 so it never scales past its design size.
-  // Uses a translate(-50%,-50%) centring because the scene is absolutely positioned in a body that has no layout of its own.
+  // Fit the whole scene to the window with a 12 px margin. Capped at 1 so it never scales past its design size.
   function fit() {
-    var s = Math.min(1, (window.innerWidth - 24) / 1932, (window.innerHeight - 24) / 1050);
-    $('scene').style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+    var s = Math.min(1, (window.innerWidth - 24) / 1600, (window.innerHeight - 24) / 914);
+    scene.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
   }
   window.addEventListener('resize', fit);
   fit();
 
-  // The glow base is a flat colour field, built here so no cover photo is blurred or stretched.
-  function glowSrc(base) {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" preserveAspectRatio="none">' +
-      '<rect width="360" height="360" fill="' + base + '"/></svg>';
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  }
-
-  function applyGlow(set, palette) {
-    var names = ['--c1', '--c2', '--c3'];
-    for (var i = 0; i < names.length; i++) { set.style.setProperty(names[i], palette[i]); }
-    set.querySelector('.glow-bg').src = glowSrc(palette[3]);
-  }
-
-  // lines: array of [seconds into the preview, text].
-  function buildLines(lines) {
-    els.trk.innerHTML = '';
-    els.trk.style.transform = 'translateY(0px)';
-    st.lines = [];
-    lines.forEach(function (ln) {
-      var d = document.createElement('div');
-      d.className = 'line';
-      d.textContent = ln[1];
-      els.trk.appendChild(d);
-      st.lines.push({ t: ln[0], el: d });
-    });
-  }
-
-  // Index of the last line whose start time has passed. -1 before the first line.
-  function indexAt(t) {
-    var idx = -1;
-    for (var i = 0; i < st.lines.length; i++) {
-      if (st.lines[i].t <= t) { idx = i; } else { break; }
-    }
-    return idx;
-  }
-
-  // Centre the current line in the window. offsetTop, not row index, because lines wrap.
-  function scroll(instant) {
-    var c = st.cur;
-    var y = 0;
-    if (c >= 0) {
-      var el = st.lines[c].el;
-      y = els.win.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2);
-    } else {
-      y = els.win.clientHeight / 2 - 60;
-    }
-    if (instant) { els.trk.style.transition = 'none'; }
-    els.trk.style.transform = 'translateY(' + y + 'px)';
-    if (instant) {
-      void els.trk.offsetHeight;
-      els.trk.style.transition = '';
-    }
-  }
-
-  function setCurrent(c) {
-    st.cur = c;
-    for (var i = 0; i < st.lines.length; i++) {
-      var d = i - c;
-      var cls = 'line';
-      if (d === 0) { cls += ' cur'; }
-      else if (d === -1) { cls += ' f1'; }
-      else if (d === -2) { cls += ' f2'; }
-      else if (d === 1) { cls += ' a1'; }
-      else if (d === 2) { cls += ' a2'; }
-      else if (d === 3) { cls += ' a3'; }
-      st.lines[i].el.className = cls;
-      if (d === 0) { st.lines[i].el.setAttribute('aria-current', 'true'); }
-      else { st.lines[i].el.removeAttribute('aria-current'); }
-    }
-    scroll(false);
-  }
-
-  // A single calm line in the lyric window, used for loading and for failures.
-  function showNote(text) {
-    buildLines([[0, text]]);
-    st.cur = -2;
-    setCurrent(0);
-    scroll(true);
-  }
-
-  // Turns LRCLIB synced text into lines on the preview's clock. Lines before the preview start are dropped,
-  // except the last one, which is shown at 0 because it is still being sung when the preview starts.
-  function toPreviewLines(text, offset) {
-    var all = [];
-    String(text || '').split('\n').forEach(function (raw) {
-      var m = /^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/.exec(raw.trim());
-      if (m && m[3].trim() !== '') { all.push([Number(m[1]) * 60 + Number(m[2]), m[3].trim()]); }
-    });
-    var out = [];
-    var lead = null;
-    all.forEach(function (p) {
-      if (p[0] < offset) { lead = p; } else { out.push([p[0] - offset, p[1]]); }
-    });
-    if (lead) { out.unshift([0, lead[1]]); }
-    return out;
-  }
-
-  function getJSON(url) {
-    return fetch(url).then(function (r) {
-      if (!r.ok) { throw new Error('HTTP ' + r.status); }
-      return r.json();
-    });
-  }
-
-  // Resolves to { src, link, art, lines }. lines is null when LRCLIB has no synced lyrics for the track.
-  // A failed preview lookup drops the cache entry, so a later visit tries again.
-  function loadTrack(i) {
-    if (cache[i]) { return cache[i]; }
-    var tr = TRACKS[i];
-    var p = getJSON(SEARCH_URL + encodeURIComponent(tr.term)).then(function (data) {
-      var found = (data && data.results) || [];
-      for (var k = 0; k < found.length; k++) {
-        if (String(found[k].trackId) === tr.id && found[k].previewUrl) { return found[k]; }
-      }
-      throw new Error('track ' + tr.id + ' not in search results');
-    }).then(function (res) {
-      return {
-        src: res.previewUrl,
-        link: res.trackViewUrl || '',
-        art: res.artworkUrl100 ? res.artworkUrl100.replace('100x100bb', '600x600bb') : '',
-        name: res.trackName,
-        artistName: res.artistName,
-        ms: res.trackTimeMillis
-      };
-    }, function () {
-      // Search failed (network, CORS, or the track is missing): use the hard-coded preview if there is one.
-      if (!tr.fallbackPreview) { throw new Error('no preview for ' + tr.id); }
-      return { src: tr.fallbackPreview, link: 'https://music.apple.com/gb/song/' + tr.id, art: tr.fallbackArt, name: tr.title, artistName: tr.artist, ms: 0 };
-    }).then(function (res) {
-      var meta = { src: res.src, link: res.link, art: res.art, lines: null };
-      // LRCLIB matches on the title, artist and length, so the length from the store is sent when we have it.
-      var q = 'track_name=' + encodeURIComponent(res.name) +
-        '&artist_name=' + encodeURIComponent(res.artistName) +
-        (res.ms ? '&duration=' + Math.round(res.ms / 1000) : '');
-      return getJSON(LRCLIB_URL + q).then(function (l) {
-        var lines = toPreviewLines(l && l.syncedLyrics, tr.offset);
-        meta.lines = lines.length ? lines : null;
-        return meta;
-      }, function () {
-        return meta;
-      });
-    });
-    cache[i] = p;
-    p.catch(function () { delete cache[i]; });
-    return p;
-  }
-
-  function selectTrack(i, autoplay) {
-    var tr = TRACKS[i];
-    // Paint the hidden glow set, then cross-fade to it.
-    var next = st.setOn === 0 ? 1 : 0;
-    applyGlow(sets[next], tr.palette);
-    sets[next].classList.add('on');
-    sets[st.setOn].classList.remove('on');
-    st.setOn = next;
-
-    st.idx = i;
-    st.ready = false;
-    var token = ++st.token;
-    aud.pause();
-    els.cover.removeAttribute('src');
-    els.title.textContent = tr.title;
-    els.artist.textContent = tr.artist;
-    els.album.textContent = tr.album;
-    els.store.hidden = true;
-    els.store.removeAttribute('href');
-    els.elapsed.textContent = fmt(0);
-    els.fill.style.width = '0%';
-    els.total.textContent = fmt(PREVIEW_SECONDS);
-    els.bar.setAttribute('aria-valuemax', String(PREVIEW_SECONDS));
-    showNote('Loading…');
-
-    loadTrack(i).then(function (meta) {
-      if (token !== st.token) { return; }
-      if (meta.art) { els.cover.src = meta.art; }
-      if (meta.link) { els.store.href = meta.link; els.store.hidden = false; }
-      if (meta.lines) { buildLines(meta.lines); st.cur = -2; setCurrent(indexAt(0)); scroll(true); }
-      else { showNote('Lyrics are not available for this track right now.'); }
-      aud.src = meta.src;
-      st.ready = true;
-      if (autoplay) { play(); }
-    }, function () {
-      if (token !== st.token) { return; }
-      aud.removeAttribute('src');
-      aud.load();
-      showNote('The music service did not answer. Try again in a moment.');
-    });
-  }
-
-  function play() {
-    if (!st.ready) { return; }
-    var p = aud.play();
-    // A rejected play() (for example a blocked autoplay) leaves the page paused; the button still shows Play.
-    if (p && p.catch) { p.catch(function () { setPlaying(false); }); }
-  }
-
-  function setPlaying(on) {
-    els.play.innerHTML = on ? PAUSE_ICON : PLAY_ICON;
-    els.play.setAttribute('aria-label', on ? 'Pause' : 'Play');
-  }
-
-  function togglePlay() {
-    if (aud.paused) { play(); } else { aud.pause(); }
-  }
-
-  // At 'ended' the audio is already paused, so the caller passes true to keep playing.
-  function step(d, keepPlaying) {
-    var n = TRACKS.length;
-    var j = (st.idx + d + n) % n;
-    selectTrack(j, keepPlaying === undefined ? !aud.paused : keepPlaying);
-  }
-
-  // Lyrics and the bar read audio.currentTime every frame; no separate clock.
-  function frame() {
-    var t = aud.currentTime || 0;
-    if (st.lines.length) {
-      var c = indexAt(t);
-      if (c !== st.cur) { setCurrent(c); }
-    }
-    var pct = dur() ? Math.min(100, t / dur() * 100) : 0;
-    els.fill.style.width = pct + '%';
-    els.bar.setAttribute('aria-valuenow', String(Math.floor(t)));
-    els.bar.setAttribute('aria-valuetext', fmt(t) + ' of ' + fmt(dur()));
-    els.elapsed.textContent = fmt(t);
-    requestAnimationFrame(frame);
-  }
-
-  els.play.addEventListener('click', togglePlay);
-  els.next.addEventListener('click', function () { step(1); });
-  els.prev.addEventListener('click', function () {
-    // Past 3 s, restart the track; otherwise go back one.
-    if (aud.currentTime > 3) { aud.currentTime = 0; } else { step(-1); }
+  // The screen tells the page which track is showing, so the Apple Music link can sit outside the iPad.
+  // Only the iframe's own window is trusted; no data is read from it.
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'track' || e.source !== screen.contentWindow) { return; }
+    if (e.data.link) { store.href = e.data.link; store.hidden = false; }
+    else { store.hidden = true; store.removeAttribute('href'); }
   });
-
-  aud.addEventListener('play', function () { setPlaying(true); });
-  aud.addEventListener('pause', function () { setPlaying(false); });
-  aud.addEventListener('loadedmetadata', function () {
-    els.total.textContent = fmt(dur());
-    els.bar.setAttribute('aria-valuemax', String(dur()));
-  });
-  // End of track: go to the next, and keep playing. Wraps after the last track.
-  aud.addEventListener('ended', function () { step(1, true); });
-
-  function seekFraction(x) {
-    var r = els.bar.getBoundingClientRect();
-    var f = Math.max(0, Math.min(1, (x - r.left) / r.width));
-    if (st.ready) { aud.currentTime = f * dur(); }
-  }
-  els.bar.addEventListener('click', function (e) { seekFraction(e.clientX); });
-  els.bar.addEventListener('keydown', function (e) {
-    if (!st.ready) { return; }
-    var d = dur();
-    if (e.key === 'ArrowRight') { aud.currentTime = Math.min(d, aud.currentTime + 5); }
-    else if (e.key === 'ArrowLeft') { aud.currentTime = Math.max(0, aud.currentTime - 5); }
-    else if (e.key === 'Home') { aud.currentTime = 0; }
-    else if (e.key === 'End') { aud.currentTime = d; }
-    else { return; }
-    e.preventDefault();
-  });
-
-  // Start paused: browsers block autoplay, and the visitor presses play.
-  setPlaying(false);
-  selectTrack(0, false);
-  requestAnimationFrame(frame);
 })();
 </script>
 </body>

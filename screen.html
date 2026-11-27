@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Now playing">
+<link rel="icon" href="data:,">
+<title>Now playing</title>
+<style>
+/* Safari 15 only: no @property, no nesting, no container queries, no animated
+   background gradients, no animated blur. Animate transform and opacity only. */
+/* Fill the real window, whatever iOS reports (standalone + status bar can differ from 768); the glow covers any extra. */
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; position: fixed; left: 0; top: 0; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; background: #000; color: #fff;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+#stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.hide { display: none !important; }
+
+/* Two glow sets cross-fade on track change. Each is the 48px pre-blurred cover
+   stretched, plus three large radial blobs on a rotating layer. The spin layer
+   is 150% of the screen so its edges never show while it turns. */
+.glow-set { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 2.5s ease; }
+.glow-set.on { opacity: 1; }
+.glow-bg { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; display: block; }
+.spin { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; animation: spin 120s linear infinite; }
+.blob { position: absolute; border-radius: 50%; opacity: 0.85; }
+.b1 { left: 8%; top: 12%; width: 58%; height: 58%; background: radial-gradient(circle closest-side, var(--c1), rgba(0,0,0,0)); animation: d1 75s ease-in-out infinite; }
+.b2 { left: 38%; top: 40%; width: 56%; height: 56%; background: radial-gradient(circle closest-side, var(--c2), rgba(0,0,0,0)); animation: d2 96s ease-in-out infinite; }
+.b3 { left: 18%; top: -4%; width: 50%; height: 50%; background: radial-gradient(circle closest-side, var(--c3), rgba(0,0,0,0)); animation: d3 110s ease-in-out infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes d1 { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(80px, -50px) scale(1.15); } 100% { transform: translate(0, 0) scale(1); } }
+@keyframes d2 { 0% { transform: translate(0, 0) scale(1.05); } 50% { transform: translate(-70px, 60px) scale(0.95); } 100% { transform: translate(0, 0) scale(1.05); } }
+@keyframes d3 { 0% { transform: translate(0, 0); } 50% { transform: translate(40px, 90px); } 100% { transform: translate(0, 0); } }
+
+#shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: linear-gradient(180deg, rgba(0,0,0,0) calc(100% - 110px), #000),
+    linear-gradient(90deg, rgba(0,0,0,0.45), rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.5)); }
+/* Bottom fade to black: iOS Web.app on this iPad (HideBar on) gives a 748 pt window and paints the last 20 pt black
+   natively, whatever the status-bar meta or web-clip style (tested 26 Nov). The fade makes that strip read as design. */
+
+#cover { position: absolute; left: 72px; top: 76px; width: 360px; height: 360px; border-radius: 10px;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.5); background: #1a1a22; }
+#title { position: absolute; left: 72px; top: 456px; width: 380px; font-size: 34px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+#artist { position: absolute; left: 72px; top: 502px; width: 380px; font-size: 22px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+#album { position: absolute; left: 72px; top: 536px; width: 380px; font-size: 17px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+
+/* Lyric window: the current line is 44px and fully opaque. Lines are scaled to
+   0.7 and faded by distance, with the window showing 2 before and 3 after. */
+#lyr-window { position: absolute; left: 500px; top: 76px; width: 460px; height: 500px; overflow: hidden; }
+/* Fade lines out at top and bottom with a mask (transparency), not a dark overlay, so no box shows over the glow. -webkit- prefix needed on Safari 15. */
+#lyr-window { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 390px, transparent 500px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 390px, transparent 500px); }
+#lyr-track { position: absolute; left: 0; top: 0; width: 460px; transition: transform 0.8s ease-out; }
+.line { font-size: 44px; font-weight: 700; line-height: 1.22; padding: 12px 0; opacity: 0; transform-origin: 0 50%;
+  text-shadow: 0 2px 14px rgba(0,0,0,0.6); transition: transform 0.7s ease, opacity 0.7s ease; }
+.line.cur { opacity: 1; transform: scale(1); }
+.line.f1 { opacity: 0.5; transform: scale(0.7); }
+.line.f2 { opacity: 0.3; transform: scale(0.7); }
+.line.a1 { opacity: 0.6; transform: scale(0.7); }
+.line.a2 { opacity: 0.4; transform: scale(0.7); }
+.line.a3 { opacity: 0.25; transform: scale(0.7); }
+.plain { font-size: 28px; line-height: 1.4; white-space: pre-wrap; opacity: 0.9; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+
+/* Controls. Buttons are 80 px; the scrub bar's touch area is 44 px tall around a 6 px visual track.
+   Spacing is margins, not flex gap (gap on flex is not in Safari 15). */
+#player { position: absolute; left: 72px; top: 590px; width: 880px; height: 140px; }
+#prog { display: flex; align-items: center; height: 44px; }
+#elapsed, #total { flex: 0 0 auto; width: 60px; font-size: 16px; font-variant-numeric: tabular-nums; opacity: 0.85; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+#elapsed { text-align: left; }
+#total { text-align: right; }
+#bar { position: relative; flex: 1 1 auto; height: 44px; margin: 0 14px; touch-action: none; }
+#track { position: absolute; left: 0; right: 0; top: 19px; height: 6px; background: rgba(255,255,255,0.3); border-radius: 3px; }
+#fill { position: absolute; left: 0; top: 0; height: 6px; width: 0; background: #fff; border-radius: 3px; }
+#ctrl { display: flex; justify-content: center; align-items: center; height: 88px; margin-top: 6px; }
+.cbtn { position: relative; flex: 0 0 auto; width: 80px; height: 80px; margin: 0 18px; touch-action: manipulation; padding: 0; border: 0; border-radius: 28px;
+  background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; }
+.cbtn { transition: transform 0.12s ease, background-color 0.12s ease; }
+/* Pressed state, like iOS media controls: shrink plus a soft highlight while the finger is down. */
+.cbtn.down { transform: scale(0.88); background: rgba(255,255,255,0.18); }
+.cbtn.flash { background: rgba(229,72,77,0.9); }
+.ico { display: block; width: 36px; height: 36px; }
+#play { width: 80px; height: 80px; margin: 0 18px; border-radius: 40px; background: #fff; color: #000; }
+#play.down { background: #cfcfcf; }
+#play.flash { background: #e5484d; color: #fff; }
+#bar.flash #fill { background: #e5484d; }
+
+/* Idle: the classic page's clock and status line, on the same dark background. */
+#idle { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; }
+#clock { font-size: 16vh; font-weight: 200; letter-spacing: .02em; }
+#sub { font-size: 3vh; color: #8d8d99; margin-top: 1vh; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow-0" class="glow-set"><img class="glow-bg" alt=""><div class="spin"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div></div>
+  <div id="glow-1" class="glow-set"><img class="glow-bg" alt=""><div class="spin"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div></div>
+  <div id="shade"></div>
+  <div id="playing" class="hide">
+    <img id="cover" alt="">
+    <div id="title"></div>
+    <div id="artist"></div>
+    <div id="album"></div>
+    <div id="lyr-window"><div id="lyr-track"></div></div>
+    <div id="player">
+      <div id="prog">
+        <span id="elapsed">0:00</span>
+        <div id="bar"><div id="track"><div id="fill"></div></div></div>
+        <span id="total">0:00</span>
+      </div>
+      <div id="ctrl">
+        <button id="prev" class="cbtn" type="button" aria-label="Previous"></button>
+        <button id="play" class="cbtn" type="button" aria-label="Play"></button>
+        <button id="next" class="cbtn" type="button" aria-label="Next"></button>
+      </div>
+    </div>
+  </div>
+  <div id="idle" class="hide"><div><div id="clock"></div><div id="sub"></div></div></div>
+</div>
+<script>
+/* Demo data layer. Stands in for the home server's /now, /extras and /control, and plays the
+   Apple 30 s previews in this page. Page code below is unchanged. Same JSON shapes as the server.
+   Lyric times are on the preview clock (LRC time minus offset), as in index.html before this change.
+   Lyric text and audio are fetched at run time, never stored in the repo. */
+(function () {
+  'use strict';
+  var TRACKS = [
+    { id: '1422693816', term: 'Losing My Religion R.E.M.', title: 'Losing My Religion', artist: 'R.E.M.', album: 'In Time: The Best of R.E.M. 1988-2003', offset: 45.9, palette: ['#04b5c7', '#26a1af', '#1e5f67', '#0b2a2e'],
+      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/ee/70/06ee70ca-c0f6-783c-1935-e0be0f3228d4/mzaf_1437283987200939868.plus.aac.p.m4a',
+      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d4/9c/f6/d49cf63f-a412-5737-9392-1576c297b475/00888072396272.rgb.jpg/600x600bb.jpg' },
+    { id: '1097861842', term: 'No Surprises Radiohead', title: 'No Surprises', artist: 'Radiohead', album: 'OK Computer', offset: 29.6, palette: ['#99b8ca', '#bcdbeb', '#5b7182', '#2a3a46'],
+      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f0/2a/fa/f02afaad-0a7f-9ceb-1236-55ef3d388061/mzaf_10063872040766906863.plus.aac.p.m4a',
+      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/600x600bb.jpg' },
+    { id: '594061856', term: 'Dreams Fleetwood Mac', title: 'Dreams', artist: 'Fleetwood Mac', album: 'Rumours', offset: 39.6, palette: ['#e4e5e0', '#9fa0a1', '#fffce9', '#212327'],
+      fallbackPreview: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/37/e7/d437e72a-c41b-332c-f196-bee295a9d673/mzaf_11574904347171701919.plus.aac.p.m4a',
+      fallbackArt: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/13/ba/4d13bac3-d3d5-7581-2c74-034219eadf2b/081227970949.jpg/600x600bb.jpg' }
+  ];
+  // The search endpoint sends CORS for the Pages origin only; elsewhere the hard-coded preview and artwork
+  // above are used (captured 27 Nov 2026; they can go stale).
+  var SEARCH_URL = 'https://itunes.apple.com/search?country=gb&entity=song&limit=25&term=';
+  var LRCLIB_URL = 'https://lrclib.net/api/get?';
+  var PREVIEW_SECONDS = 30;
+
+  var aud = new Audio();
+  aud.preload = 'auto';
+  var idx = 0;          // starts on track 1 so /now always has a title, as the real server does
+  var token = 0;        // stops a slow load overwriting a newer choice
+  var ready = false;    // true once the current track's preview URL is set
+  var cur = null;       // {key, cover, extras} for the current track; extras null until built
+  var cache = {};
+
+  function getJSON(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      return r.json();
+    });
+  }
+
+  // Preview lines on the preview clock. The last line before the preview start is shown at 0.
+  function toPreviewLines(text, offset) {
+    var all = [];
+    String(text || '').split('\n').forEach(function (raw) {
+      var m = /^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/.exec(raw.trim());
+      if (m && m[3].trim() !== '') { all.push([Number(m[1]) * 60 + Number(m[2]), m[3].trim()]); }
+    });
+    var out = [];
+    var lead = null;
+    all.forEach(function (p) {
+      if (p[0] < offset) { lead = p; } else { out.push([p[0] - offset, p[1]]); }
+    });
+    if (lead) { out.unshift([0, lead[1]]); }
+    return out;
+  }
+
+  function glowSrc(base) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+      '<rect width="48" height="48" fill="' + base + '"/></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // The server's blur48: cover downscaled to 48 px, then blurred by 3 px. Canvas is only readable when the
+  // artwork host sends CORS (checked: is1-ssl.mzstatic.com sends Access-Control-Allow-Origin: *). Otherwise the flat base colour.
+  function blurOf(art, base) {
+    return new Promise(function (resolve) {
+      if (!art) { resolve(glowSrc(base)); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var small = document.createElement('canvas');
+          small.width = 48; small.height = 48;
+          small.getContext('2d').drawImage(img, 0, 0, 48, 48);
+          var out = document.createElement('canvas');
+          out.width = 48; out.height = 48;
+          var ctx = out.getContext('2d');
+          ctx.filter = 'blur(3px)';
+          ctx.drawImage(small, 0, 0);
+          resolve(out.toDataURL('image/png'));
+        } catch (e) { resolve(glowSrc(base)); }
+      };
+      img.onerror = function () { resolve(glowSrc(base)); };
+      img.src = art;
+    });
+  }
+
+  function loadTrack(i) {
+    if (cache[i]) { return cache[i]; }
+    var tr = TRACKS[i];
+    // On file:// the search is blocked by CORS, and the browser logs that as a console error, so skip it there.
+    var search = location.protocol === 'file:' ? Promise.reject(new Error('file: search skipped'))
+      : getJSON(SEARCH_URL + encodeURIComponent(tr.term));
+    var p = search.then(function (data) {
+      var found = (data && data.results) || [];
+      for (var k = 0; k < found.length; k++) {
+        if (String(found[k].trackId) === tr.id && found[k].previewUrl) { return found[k]; }
+      }
+      throw new Error('track ' + tr.id + ' not in search results');
+    }).then(function (res) {
+      return { src: res.previewUrl, link: res.trackViewUrl || '', art: res.artworkUrl100 ? res.artworkUrl100.replace('100x100bb', '600x600bb') : '', name: res.trackName, artistName: res.artistName, ms: res.trackTimeMillis };
+    }, function () {
+      if (!tr.fallbackPreview) { throw new Error('no preview for ' + tr.id); }
+      return { src: tr.fallbackPreview, link: 'https://music.apple.com/gb/song/' + tr.id, art: tr.fallbackArt, name: tr.title, artistName: tr.artist, ms: 0 };
+    }).then(function (res) {
+      var q = 'track_name=' + encodeURIComponent(res.name) + '&artist_name=' + encodeURIComponent(res.artistName) +
+        (res.ms ? '&duration=' + Math.round(res.ms / 1000) : '');
+      return getJSON(LRCLIB_URL + q).then(function (l) {
+        return { src: res.src, link: res.link, art: res.art, lines: toPreviewLines(l && l.syncedLyrics, tr.offset) };
+      }, function () {
+        return { src: res.src, link: res.link, art: res.art, lines: [] };
+      });
+    });
+    cache[i] = p;
+    p.catch(function () { delete cache[i]; });
+    return p;
+  }
+
+  // Tells the parent page (index.html) which track is showing, for the Apple Music link outside the iPad.
+  function tellParent(i, link) {
+    if (window.parent !== window) { window.parent.postMessage({ type: 'track', index: i, link: link || '' }, '*'); }
+  }
+
+  function selectTrack(i, autoplay) {
+    idx = i;
+    ready = false;
+    var t = ++token;
+    aud.pause();
+    cur = { key: TRACKS[i].id, cover: '', extras: null };
+    tellParent(i, '');
+    loadTrack(i).then(function (meta) {
+      if (t !== token) { return; }
+      cur.cover = meta.art;
+      aud.src = meta.src;
+      ready = true;
+      tellParent(i, meta.link);
+      var lines = meta.lines.length ? meta.lines.map(function (ln) { return { t: ln[0], line: ln[1] }; }) : null;
+      var lyrics = lines ? { type: 'synced', lines: lines, plain: null } : { type: 'none', lines: [], plain: null };
+      blurOf(meta.art, TRACKS[i].palette[3]).then(function (blur) {
+        if (t !== token) { return; }
+        cur.extras = { key: TRACKS[i].id, status: 'ready', palette: TRACKS[i].palette, blur: blur, lyrics: lyrics };
+      });
+      if (autoplay) { play(); }
+    }, function () {
+      if (t !== token) { return; }
+      ready = false;
+    });
+  }
+
+  function play() {
+    if (!ready) { return Promise.reject(new Error('not ready')); }
+    return aud.play();
+  }
+
+  function step(d, keepPlaying) {
+    var n = TRACKS.length;
+    selectTrack((idx + d + n) % n, keepPlaying);
+  }
+
+  aud.addEventListener('ended', function () { step(1, true); });
+
+  // Same JSON shapes as nowplaying_server.py: /now from read_now() plus key and server_now; /extras from extras.get().
+  function nowBody() {
+    var t = TRACKS[idx];
+    var now = Date.now() / 1000;
+    var dur = isFinite(aud.duration) && aud.duration > 0 ? aud.duration : PREVIEW_SECONDS;
+    return {
+      connected: true, playing: !aud.paused && ready, device: null, volume: null,
+      title: t.title, artist: t.artist, album: t.album, art: cur && cur.cover ? cur.cover : null,
+      length: dur, position: aud.currentTime || 0, ts: now, server_now: now, key: t.id
+    };
+  }
+
+  function extrasBody() {
+    if (cur && cur.extras) { return cur.extras; }
+    return { key: cur ? cur.key : null, status: 'pending' };
+  }
+
+  function json(status, obj) {
+    return Promise.resolve(new Response(JSON.stringify(obj), { status: status, headers: { 'Content-Type': 'application/json' } }));
+  }
+
+  // Controls act on this page's audio. The play() call is made synchronously so it stays inside the tap.
+  function control(raw) {
+    var body;
+    try { body = JSON.parse(raw); } catch (e) { return json(400, { error: 'bad body' }); }
+    if (body.action === 'toggle') {
+      if (!ready) { return json(503, { error: 'not ready' }); }
+      if (aud.paused) { play().catch(function () {}); } else { aud.pause(); }
+    } else if (body.action === 'prev') {
+      if (aud.currentTime > 3) { aud.currentTime = 0; } else { step(-1, !aud.paused); }
+    } else if (body.action === 'next') {
+      step(1, !aud.paused);
+    } else if (body.action === 'seek') {
+      if (!ready || typeof body.position_s !== 'number') { return json(503, { error: 'not ready' }); }
+      aud.currentTime = Math.max(0, Math.min(PREVIEW_SECONDS, body.position_s));
+    } else {
+      return json(400, { error: 'unknown action' });
+    }
+    return json(200, { ok: true });
+  }
+
+  var realFetch = window.fetch.bind(window);
+  window.fetch = function (url, opts) {
+    if (url === '/now') { return json(200, nowBody()); }
+    if (url === '/extras') { return json(200, extrasBody()); }
+    if (url === '/control') { return control((opts && opts.body) || '{}'); }
+    return realFetch(url, opts);
+  };
+
+  selectTrack(0, false);
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var POLL_MS = 1000;
+  var TICK_MS = 200;
+  var FLASH_MS = 700;
+  var ICON = {
+    prev: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>',
+    next: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>',
+    play: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    playing: $('playing'), idle: $('idle'), clock: $('clock'), sub: $('sub'),
+    cover: $('cover'), title: $('title'), artist: $('artist'), album: $('album'),
+    win: $('lyr-window'), trk: $('lyr-track'), prev: $('prev'), play: $('play'), next: $('next'),
+    bar: $('bar'), fill: $('fill'), elapsed: $('elapsed'), total: $('total'),
+    sets: [$('glow-0'), $('glow-1')]
+  };
+  var st = {
+    now: null,        // last /now body, or null when unreachable
+    key: null,        // track key from /now; changes on track change
+    base: 0,          // position at baseAt (seconds), from server_now - ts extrapolation
+    baseAt: 0,
+    playing: false,
+    length: 0,
+    lines: [],        // [{t, el}] for synced lyrics
+    cur: -1,
+    glowOn: -1,       // which glow set is showing
+    extTimer: null,
+    scrubbing: false,
+    scrubFrac: 0,
+    intent: null,     // {playing, pos, until}: optimistic play/pause state (see onNow)
+    hold: null,       // {pos, since}: after a seek, show the target until /now agrees (see onNow)
+    polling: false
+  };
+
+  function fmt(s) {
+    s = Math.max(0, Math.floor(s));
+    var r = s % 60;
+    return Math.floor(s / 60) + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function setPlayIcon(on) {
+    els.play.innerHTML = on ? ICON.pause : ICON.play;
+    els.play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
+  function flash(el) {
+    el.classList.add('flash');
+    setTimeout(function () { el.classList.remove('flash'); }, FLASH_MS);
+  }
+
+  function showIdle(d) {
+    els.playing.classList.add('hide');
+    els.idle.classList.remove('hide');
+    els.sub.textContent = !d ? 'Waiting for the Muso' : (d.connected ? '' : 'Watcher on frank not running');
+    tickClock();  // draw now, not after the first 1 s interval
+  }
+
+  function tickClock() {
+    if (els.idle.classList.contains('hide')) { return; }
+    els.clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Paint the hidden glow set, then cross-fade to it. glowOn is the set showing (-1 at start).
+  function applyGlow(palette, blur) {
+    var next = st.glowOn === 0 ? 1 : 0;
+    var set = els.sets[next];
+    var names = ['--c1', '--c2', '--c3', '--c4'];
+    for (var i = 0; i < names.length; i++) {
+      set.style.setProperty(names[i], palette[Math.min(i, palette.length - 1)]);
+    }
+    set.querySelector('.glow-bg').src = blur;
+    set.classList.add('on');
+    els.sets[1 - next].classList.remove('on');
+    st.glowOn = next;
+  }
+
+  function hideGlow() {
+    els.sets[0].classList.remove('on');
+    els.sets[1].classList.remove('on');
+  }
+
+  // Null lyrics means the extras are still pending: show an empty window, not "No lyrics".
+  function buildLines(lyrics) {
+    els.trk.innerHTML = '';
+    els.trk.style.transform = 'translateY(0px)';
+    st.lines = [];
+    st.cur = -1;
+    if (!lyrics) { return; }
+    if (lyrics.type === 'synced') {
+      lyrics.lines.forEach(function (ln) {
+        var d = document.createElement('div');
+        d.className = 'line';
+        d.textContent = ln.line || '♪';
+        els.trk.appendChild(d);
+        st.lines.push({ t: ln.t, el: d });
+      });
+    } else {
+      var p = document.createElement('div');
+      p.className = 'plain';
+      p.textContent = lyrics.type === 'plain' ? lyrics.plain : 'No lyrics for this track.';
+      els.trk.appendChild(p);
+    }
+  }
+
+  function indexAt(t) {
+    var idx = -1;
+    for (var i = 0; i < st.lines.length; i++) {
+      if (st.lines[i].t <= t) { idx = i; } else { break; }
+    }
+    return idx;
+  }
+
+  // Centre the current line in the window. offsetTop, not the row index, because lines wrap.
+  function scrollTo(c, instant) {
+    if (!st.lines.length) { return; }
+    var el = st.lines[c].el;
+    var y = els.win.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2);
+    if (instant) { els.trk.style.transition = 'none'; }
+    els.trk.style.transform = 'translateY(' + y + 'px)';
+    if (instant) {
+      void els.trk.offsetHeight;
+      els.trk.style.transition = '';
+    }
+  }
+
+  function setCurrent(c) {
+    var instant = st.cur === -1;
+    st.cur = c;
+    for (var i = 0; i < st.lines.length; i++) {
+      var d = i - c;
+      var cls = 'line';
+      if (d === 0) { cls += ' cur'; }
+      else if (d === -1) { cls += ' f1'; }
+      else if (d === -2) { cls += ' f2'; }
+      else if (d === 1) { cls += ' a1'; }
+      else if (d === 2) { cls += ' a2'; }
+      else if (d === 3) { cls += ' a3'; }
+      st.lines[i].el.className = cls;
+    }
+    scrollTo(c, instant);
+  }
+
+  function currentPos() {
+    if (!st.now || !st.now.title) { return 0; }
+    var t = st.base + (st.playing ? (performance.now() - st.baseAt) / 1000 : 0);
+    if (st.length > 0) { t = Math.min(t, st.length); }
+    return Math.max(0, t);
+  }
+
+  function showTrackText(d) {
+    els.title.textContent = d.title;
+    els.artist.textContent = d.artist || '';
+    els.album.textContent = d.album || '';
+    if (d.art) {
+      els.cover.src = d.art;
+      els.cover.classList.remove('hide');
+    } else {
+      els.cover.removeAttribute('src');
+      els.cover.classList.add('hide');
+    }
+  }
+
+  function fetchExtras(key) {
+    fetch('/extras', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (ex) {
+        if (st.key !== key) { return; }  // track changed while this was in flight
+        if (ex.key !== key) {  // a reply for another track: ignore it and ask again
+          st.extTimer = setTimeout(function () { fetchExtras(key); }, 1000);
+          return;
+        }
+        if (ex.status === 'ready') {
+          applyGlow(ex.palette, ex.blur);
+          buildLines(ex.lyrics);
+          st.extTimer = null;
+        } else {
+          st.extTimer = setTimeout(function () { fetchExtras(key); }, 1000);
+        }
+      })
+      .catch(function () {
+        if (st.key === key) { st.extTimer = setTimeout(function () { fetchExtras(key); }, 1000); }
+      });
+  }
+
+  function onNow(d) {
+    st.polling = false;
+    st.now = d;
+    if (!d || !d.title) {
+      st.key = null;
+      st.hold = null;
+      clearTimeout(st.extTimer);
+      hideGlow();
+      showIdle(d);
+      return;
+    }
+    els.idle.classList.add('hide');
+    els.playing.classList.remove('hide');
+    var ahead = d.playing ? Math.max(0, (d.server_now || 0) - (d.ts || 0)) : 0;
+    st.base = (d.position || 0) + ahead;
+    // Keep the seek target on screen until /now lands within 2 s of it, or 5 s pass (a stale /now
+    // would otherwise yank the bar back to the old position).
+    if (st.hold && (Math.abs(st.base - st.hold.pos) <= 2 || Date.now() - st.hold.since > 5000)) {
+      st.hold = null;
+    }
+    st.baseAt = performance.now();
+    st.playing = !!d.playing;
+    // Optimistic play/pause: the watcher reports the new state ~1-1.5 s later, so keep the tapped
+    // state until /now agrees or 4 s pass (Rogerio found the icon lag too long, 26 Nov).
+    if (st.intent) {
+      if (st.playing === st.intent.playing || Date.now() > st.intent.until) { st.intent = null; }
+      else { st.playing = st.intent.playing; st.base = st.intent.pos; }
+    }
+    st.length = d.length || 0;
+    setPlayIcon(st.playing);
+    if (d.key !== st.key) {
+      st.key = d.key;
+      clearTimeout(st.extTimer);
+      showTrackText(d);
+      buildLines(null);
+      st.extTimer = null;
+      if (d.key) { fetchExtras(d.key); }
+    }
+  }
+
+  function pollNow() {
+    if (st.polling) { return; }
+    st.polling = true;
+    fetch('/now', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(onNow)
+      .catch(function () { onNow(null); });
+  }
+
+  // One frame of the clock: lyric line, progress bar and times.
+  function tick() {
+    if (els.playing.classList.contains('hide')) { return; }
+    var length = st.length;
+    var pos = currentPos();
+    if (st.hold) { pos = st.hold.pos; }
+    if (st.scrubbing) { pos = st.scrubFrac * length; }
+    if (st.lines.length) {
+      var c = Math.max(0, indexAt(pos));
+      if (c !== st.cur) { setCurrent(c); }
+    }
+    els.fill.style.width = (length ? Math.min(100, pos / length * 100) : 0) + '%';
+    els.elapsed.textContent = fmt(pos);
+    els.total.textContent = fmt(length);
+  }
+
+  // Controls. A failed command (403 while controls are off, or any error) flashes the button and does nothing else.
+  function command(body, target) {
+    fetch('/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) { throw new Error('control ' + r.status); }
+      pollNow();
+    }).catch(function () {
+      if (body.action === 'toggle' && st.intent) { st.intent = null; pollNow(); }
+      flash(target);
+    });
+  }
+
+  // Pressed feedback: on while the finger is down, held at least 150 ms so a quick tap still shows.
+  function pressable(el) {
+    var t0 = 0;
+    function on() { t0 = Date.now(); el.classList.add('down'); }
+    function off() { setTimeout(function () { el.classList.remove('down'); }, Math.max(0, 150 - (Date.now() - t0))); }
+    el.addEventListener('touchstart', on, { passive: true });
+    el.addEventListener('touchend', off, { passive: true });
+    el.addEventListener('touchcancel', off, { passive: true });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+  pressable(els.prev); pressable(els.next); pressable(els.play);
+
+  function togglePlay() {
+    var pos = currentPos();
+    st.intent = { playing: !st.playing, pos: pos, until: Date.now() + 4000 };
+    st.base = pos;
+    st.baseAt = performance.now();
+    st.playing = st.intent.playing;
+    setPlayIcon(st.playing);
+    command({ action: 'toggle' }, els.play);
+  }
+
+  els.prev.innerHTML = ICON.prev;
+  els.next.innerHTML = ICON.next;
+  setPlayIcon(true);
+  els.prev.addEventListener('click', function () { command({ action: 'prev' }, els.prev); });
+  els.next.addEventListener('click', function () { command({ action: 'next' }, els.next); });
+  els.play.addEventListener('click', togglePlay);
+
+  // Scrub: the position follows the finger; one seek on release. Pointer events, so a touch
+  // sends no separate click to ignore. A cancelled touch sends nothing.
+  function fracFromX(clientX) {
+    var r = els.bar.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+  }
+  els.bar.addEventListener('pointerdown', function (e) {
+    if (!st.length) { return; }
+    st.scrubbing = true;
+    st.scrubFrac = fracFromX(e.clientX);
+    if (els.bar.setPointerCapture) { els.bar.setPointerCapture(e.pointerId); }
+  });
+  els.bar.addEventListener('pointermove', function (e) {
+    if (st.scrubbing) { st.scrubFrac = fracFromX(e.clientX); }
+  });
+  els.bar.addEventListener('pointerup', function (e) {
+    if (!st.scrubbing) { return; }
+    st.scrubbing = false;
+    st.scrubFrac = fracFromX(e.clientX);
+    st.hold = { pos: st.scrubFrac * st.length, since: Date.now() };
+    fetch('/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'seek', position_s: st.hold.pos })
+    }).then(function (r) {
+      if (!r.ok) { throw new Error('control ' + r.status); }
+      pollNow();  // the hold is cleared by onNow, not here
+    }).catch(function () {
+      st.hold = null;
+      flash(els.bar);
+    });
+  });
+  els.bar.addEventListener('pointercancel', function () { st.scrubbing = false; });
+
+  // Static page: no scroll, no pinch zoom.
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
+  setInterval(pollNow, POLL_MS);
+  setInterval(tick, TICK_MS);
+  setInterval(tickClock, 1000);
+  tickClock();
+  pollNow();
+})();
+</script>
+</body>
+</html>
