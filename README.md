@@ -1,6 +1,6 @@
 # ipad-now-playing-demo
 
-A demo for a UX team show-and-tell. Press "Alexa, play music" and watch a voice-started home setup wake up: the smart speaker listens, the hi-fi speaker lights up, and a wall-mounted iPad goes from its clock to a now-playing screen with synced lyrics, play, pause, previous and next. "Alexa, stop" runs it backwards. The timing is sped up; in real life it takes about ten seconds.
+A demo for Level Up day. Press "Alexa, play music" and watch a voice-started home setup wake up: the smart speaker listens, the hi-fi speaker lights up, and an iPad mini goes from its clock to a now-playing screen with synced lyrics, with controls. "Alexa, stop" runs it backwards.
 
 Files: `index.html` (the scene and the sequence), `screen.html` (the iPad's real now-playing page with a small data layer for the demo), `scene-wall-ext.jpg` (a generated photo of the room). No build step.
 
