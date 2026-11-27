@@ -9,43 +9,112 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; color: #fff;
   font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
 
-/* The scene is one 1600 x 914 unit, the aspect of scene-speaker.jpg, and is scaled as a whole to fit the window. */
-#scene { position: absolute; left: 50%; top: 50%; width: 1600px; height: 914px; transform-origin: 50% 50%;
-  background: #14120f url(scene-speaker.jpg) 0 0 / 100% 100% no-repeat; }
+/* Scene units: the photo is scene-wall.jpg, 1376 x 768. scene-wall-ext.jpg is 2056 x 1108: 340 units of wall are added
+   at each side and 340 above, copied from the photo's edge rows and columns with the same grain. The iPad's top is
+   above the photo's top edge, so the wall above is needed; the sides keep the window filled at 1280 wide. Positions
+   below are photo units; #world holds them at the photo's offset (PAD in the script). The camera (fit()) scales
+   #scene. No blur: the image is already in focus. */
+#scene { position: absolute; left: 0; top: 0; width: 2056px; height: 1108px; transform-origin: 0 0;
+  background: #14120f url(scene-wall-ext.jpg) 0 0 / 100% 100% no-repeat; }
+#world { position: absolute; left: 340px; top: 340px; width: 1376px; height: 768px; }
 
-/* The iPad is drawn in its own 1112 x 916 unit box (body 1112 x 856, stand 60 below) and scaled from the
-   bottom centre, which sits on the speaker's top face at scene (800, 495); scale 0.42 = iPad body about a third of the speaker's 1442-unit width. The screen is the real page at
-   1024 x 768, so the scale only changes its size, never its layout. */
-#rig { position: absolute; left: 244px; top: -421px; width: 1112px; height: 916px; transform: scale(0.42); transform-origin: 50% 100%; }
+/* The iPad hangs flat on the wall above the speaker, with no stand. The body is 1112 x 856 units, scaled 0.70594
+   (785 units wide) from its bottom centre (680, 353). The bottom is 57 units above the speaker's back edge (410) and
+   at 353 it is also 30 above the Echo's top (about 383), because the two overlap in x. Top is about -251, in the wall
+   band. At 1440 x 900 the body is 45% of the window width. The screen is the real page at 1024 x 768. */
+#rig { position: absolute; left: 124px; top: -503px; width: 1112px; height: 856px; transform: scale(0.70594); transform-origin: 50% 100%; }
+/* Wall shadow only: offset down and blurred, and kept above y 410 so it does not read as a floor shadow on the speaker. */
+#wall-shadow { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; border-radius: 58px;
+  box-shadow: 0 10px 28px rgba(20,12,4,0.28); }
 #body { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; box-sizing: border-box; border-radius: 58px;
   background: linear-gradient(160deg, #1c1d20, #0b0b0c 55%, #060607);
-  box-shadow: inset 0 0 0 2px #2a2b2f, 0 6px 18px rgba(0,0,0,0.5); }
+  box-shadow: inset 0 0 0 2px #2a2b2f; }
 #glass { position: absolute; left: 44px; top: 44px; width: 1024px; height: 768px; border-radius: 18px; overflow: hidden; background: #000; }
 #screen { display: block; width: 1024px; height: 768px; border: 0; }
 /* Home button on the right edge, because the iPad is landscape. */
 #home { position: absolute; left: 1073px; top: 411px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a3b40; }
-#stand { position: absolute; left: 376px; top: 856px; width: 360px; height: 60px; background: linear-gradient(#1d1e21, #050506);
-  clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%); }
-#contact { position: absolute; left: 326px; top: 900px; width: 460px; height: 28px; border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0,0,0,0.7), rgba(0,0,0,0) 70%); }
 
-/* Outside the iPad, bottom-right of the browser page. Hidden until a track is known. */
+/* Lights: CSS overlays in scene units, off by default, fading with opacity (transition set in .light). They sit
+   under the iPad in the DOM, so the iPad paints over any glow that reaches its corner. Each light is a soft glow,
+   never a crisp outline. */
+.light { position: absolute; opacity: 0; transition: opacity 0.6s ease; pointer-events: none; }
+.light.on { opacity: 1; }
+/* Dial: a narrow soft ring on the recessed ring round the dial (dial disc 150 x 40 centred at (390, 445); ring 185 x 52
+   centred there), plus a faint wash over the speaker top around it. */
+#dial-wash { left: 285px; top: 405px; width: 210px; height: 80px; border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, rgba(255,246,230,0.30), rgba(255,246,230,0.10) 60%, rgba(255,246,230,0) 100%); }
+#dial-glow { left: 298px; top: 419px; width: 185px; height: 52px; box-sizing: border-box; border-radius: 50%;
+  border: 4px solid rgba(255,255,255,0.7); filter: blur(2px);
+  box-shadow: 0 0 10px 3px rgba(255,250,240,0.45), 0 0 26px 8px rgba(255,246,230,0.22); }
+/* Front: the plinth strip (x 270 to 1110, y 632 to 660, centre (690, 646)) brightens, and a warm-white spill lands on the
+   shelf below and slightly forward. The focus box ends at y 690 (about 30 units of shelf under the plinth), so the
+   spill's strongest part sits at about y 684. Screen blend lifts the oak and plinth without washing them flat. */
+#front-plinth { left: 262px; top: 620px; width: 856px; height: 52px; border-radius: 50%; mix-blend-mode: screen; filter: blur(6px);
+  background: radial-gradient(ellipse closest-side, rgba(255,244,226,0.6), rgba(255,244,226,0.3) 70%, rgba(255,244,226,0) 100%); }
+#front-spill { left: 195px; top: 638px; width: 990px; height: 92px; mix-blend-mode: screen;
+  background: radial-gradient(ellipse closest-side, rgba(255,242,220,0.75), rgba(255,242,220,0.3) 55%, rgba(255,242,220,0) 100%); }
+/* The Echo Dot is in the photo. #echo is the light ring on its top edge: the top face ellipse is centred at (1002, 398),
+   about 144 x 24 units (the photo's own Echo). The ring is 150 x 26 centred there, so its arc sits on the rim.
+   It is off by default (.light) and shows the blue ring and spinning arc on listening. */
+#echo { left: 927px; top: 385px; width: 150px; height: 26px; }
+#echo-soft { position: absolute; left: 0; top: 0; width: 150px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  border: 3px solid rgba(26,163,255,0.55); filter: blur(1px);
+  box-shadow: 0 0 6px 2px rgba(26,163,255,0.4), 0 0 14px 4px rgba(26,163,255,0.18); }
+#echo-svg { position: absolute; left: 0; top: 0; width: 150px; height: 26px; overflow: visible; filter: drop-shadow(0 0 2px rgba(143,240,255,0.9)); }
+#echo-arc { animation: echo-spin 1.4s linear infinite; }
+@keyframes echo-spin { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+
+/* The stage is the whole window. The button sits in the scene, over the Mu-so's black grille (photo centre (687, 555)),
+   so it moves with the camera. --k is 1 / scale, set by fit(): every size below is multiplied by it, so on screen the
+   pill keeps its design size and the text stays 18 CSS px at any window size. */
+#stage { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+/* The button: a real <button>, keyboard focus shows a ring. Light glass on the dark grille. */
+#alexa { position: absolute; left: 687px; top: 555px; transform: translate(-50%, -50%); box-sizing: border-box;
+  min-width: calc(260px * var(--k)); height: calc(52px * var(--k)); padding: 0 calc(28px * var(--k));
+  border-radius: calc(26px * var(--k)); border: calc(1px * var(--k)) solid rgba(255,255,255,0.5);
+  background: rgba(255,255,255,0.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #fff; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600;
+  font-size: calc(18px * var(--k)); line-height: 1; cursor: pointer; }
+#alexa:focus-visible { outline: calc(3px * var(--k)) solid #9fd8ff; outline-offset: calc(3px * var(--k)); }
+#alexa[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+
+/* Fixed to the window's bottom-right, outside the scene, so it does not move with the camera. Hidden until a track is known. */
 #credits { position: fixed; right: 12px; bottom: 10px; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.78);
   background: rgba(0,0,0,0.42); padding: 5px 10px; border-radius: 6px; }
 #credits a { color: inherit; text-decoration: underline; }
 #credits a[hidden] { display: none; }
+
+/* Reduced motion: no fades, no spin. The states still change, after the same delays. */
+@media (prefers-reduced-motion: reduce) {
+  .light { transition: none; }
+  #echo-arc { animation: none; }
+}
 </style>
 </head>
 <body>
+<div id="stage">
 <div id="scene">
+<div id="world">
+  <div id="dial-wash" class="light"></div>
+  <div id="dial-glow" class="light"></div>
+  <div id="front-plinth" class="light"></div>
+  <div id="front-spill" class="light"></div>
   <div id="rig">
+    <div id="wall-shadow"></div>
     <div id="body">
       <div id="glass"><iframe id="screen" src="screen.html" title="Now playing" allow="autoplay" scrolling="no"></iframe></div>
       <div id="home"></div>
     </div>
-    <div id="contact"></div>
-    <div id="stand"></div>
   </div>
+  <div id="echo" class="light">
+    <div id="echo-soft"></div>
+    <svg id="echo-svg" viewBox="0 0 150 26" aria-hidden="true">
+      <ellipse id="echo-arc" cx="75" cy="13" rx="71" ry="11.5" fill="none" stroke="#8ff0ff" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="14 86"/>
+    </svg>
+  </div>
+  <button id="alexa" type="button">Alexa, play music</button>
+</div>
+</div>
 </div>
 <div id="credits">Song previews courtesy of Apple Music. <a id="store" target="_blank" rel="noopener" hidden>View in Apple Music</a></div>
 <script>
@@ -55,13 +124,73 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   var screen = document.getElementById('screen');
   var store = document.getElementById('store');
 
-  // Fit the whole scene to the window with a 12 px margin. Capped at 1 so it never scales past its design size.
+  var alexa = document.getElementById('alexa');
+  var echo = document.getElementById('echo');
+  var dialLights = ['dial-wash', 'dial-glow'].map(function (id) { return document.getElementById(id); });
+  var frontLights = ['front-plinth', 'front-spill'].map(function (id) { return document.getElementById(id); });
+
+  // Camera: fit the focus box (the iPad on the wall, the speaker top, the plinth and a little shelf below it) into the
+  // window, centred on it, then slide so no scene edge shows. FOCUS is in photo units, so PAD converts it to #scene
+  // pixels. On a window too narrow to fill (phone
+  // portrait) bands show instead of cropping the iPad.
+  // SCENE and PAD match scene-wall-ext.jpg (2056 x 1108, photo at 340, 340). FOCUS: x 160 to 1215 (the speaker, 182 to
+  // 1192, centred on 687); y -281 (30 units of wall above the iPad top, about -251) to 676 (the plinth glow ends at 672,
+  // so the shelf crops just under it). The window is the full height, with no bar.
+  var SCENE = { w: 2056, h: 1108 };
+  var PAD = { x: 340, y: 340 };
+  var FOCUS = { x: 160, y: -281, w: 1055, h: 957 };
   function fit() {
-    var s = Math.min(1, (window.innerWidth - 24) / 1600, (window.innerHeight - 24) / 914);
-    scene.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+    var W = window.innerWidth, H = Math.max(1, window.innerHeight);
+    var s = Math.min(W / FOCUS.w, H / FOCUS.h);
+    function place(win, focusStart, focusLen, sceneLen) {
+      var vis = win / s, start = focusStart + focusLen / 2 - vis / 2;
+      if (vis >= sceneLen) { start = (sceneLen - vis) / 2; }
+      else { start = Math.max(0, Math.min(sceneLen - vis, start)); }
+      return -start * s;
+    }
+    var x = place(W, FOCUS.x + PAD.x, FOCUS.w, SCENE.w), y = place(H, FOCUS.y + PAD.y, FOCUS.h, SCENE.h);
+    scene.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+    scene.style.setProperty('--k', String(1 / s));
   }
   window.addEventListener('resize', fit);
   fit();
+
+  // "Alexa, play music" and "Alexa, stop" run the same sequence in reverse. Times are ms from the click.
+  // The real speaker takes about 10 s; this runs at about 3 s. The shim's wake (2000 ms) and sleep (800 ms)
+  // timers in screen.html must match these.
+  var LIGHTS_ON_MS = 1000, ECHO_OFF_MS = 1600, WAKE_MS = 2000;
+  var SLEEP_AUDIO_MS = 800, LIGHTS_OFF_MS = 1600;
+  var awake = false;   // true from WAKE_MS on the play sequence until the stop sequence starts
+  var busy = false;    // true while a sequence runs; the button is disabled
+
+  function setLights(on) {
+    dialLights.concat(frontLights).forEach(function (el) { el.classList.toggle('on', on); });
+  }
+  function setEcho(on) { echo.classList.toggle('on', on); }
+  // aria-disabled, not disabled: a disabled button drops keyboard focus, so Enter could not then stop playback.
+  function setLabel(text, enabled) { alexa.textContent = text; alexa.setAttribute('aria-disabled', enabled ? 'false' : 'true'); }
+
+  // The shim's functions are called synchronously from the click, so audio.play() keeps the user gesture.
+  // Calling them from a timer would be blocked by Safari.
+  alexa.addEventListener('click', function () {
+    if (busy) { return; }
+    var w = screen.contentWindow;
+    if (!w || typeof w.demoWake !== 'function' || typeof w.demoSleep !== 'function') { return; }
+    busy = true;
+    alexa.setAttribute('aria-disabled', 'true');
+    if (!awake) {
+      setEcho(true);
+      w.demoWake();
+      setTimeout(function () { setLights(true); }, LIGHTS_ON_MS);
+      setTimeout(function () { setEcho(false); }, ECHO_OFF_MS);
+      setTimeout(function () { awake = true; busy = false; setLabel('Alexa, stop', true); }, WAKE_MS);
+    } else {
+      setEcho(true);
+      w.demoSleep();
+      setTimeout(function () { setEcho(false); }, SLEEP_AUDIO_MS);
+      setTimeout(function () { setLights(false); awake = false; busy = false; setLabel('Alexa, play music', true); }, LIGHTS_OFF_MS);
+    }
+  });
 
   // The screen tells the page which track is showing, so the Apple Music link can sit outside the iPad.
   // Only the iframe's own window is trusted; no data is read from it.
