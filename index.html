@@ -107,12 +107,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
 #alexa:focus-visible { outline: calc(3px * var(--k)) solid #9fd8ff; outline-offset: calc(3px * var(--k)); }
 #alexa[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 
-/* Credits sit on the wall, right of the speaker, just above where the wall meets the shelf (photo y 543). Fixed to
-   the window's right, so they stay right of the speaker at both sizes (the speaker's right edge is at photo x 1192).
-   fit() sets top to 13 units above the wall line; translateY(-100%) puts the block's bottom edge there. Line-height
-   1.35 keeps the two lines apart. No box; the wall is light, so the dark brown reads on it. Hidden until a track is known. */
+/* Credits sit on the shelf's flat top, right of the speaker, just above its front edge (photo y 685, set in fit()).
+   Fixed to the window's right, 12 px in. translateY(-100%) puts the block's bottom edge at fit()'s top value. Cream,
+   quiet, no box, so they read as part of the wood. Hidden until a track is known. */
 #credits { position: fixed; right: 12px; top: 0; transform: translateY(-100%);
-  font-size: 12px; line-height: 1.35; text-align: right; white-space: nowrap; color: rgb(8,5,3); }
+  font-size: 12px; line-height: 1.35; text-align: right; white-space: nowrap; color: rgba(255,245,230,0.75); }
 #credits a { display: block; color: inherit; text-decoration: underline; }
 #credits a[hidden] { display: none; }
 
@@ -168,15 +167,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
 
   // Camera: fit the focus box (the iPad on the wall, the speaker top, the plinth and a little shelf below it) into the
   // window, centred on it, then slide so no scene edge shows. FOCUS is in photo units, so PAD converts it to #scene
-  // pixels. On a window too narrow to fill (phone
-  // portrait) bands show instead of cropping the iPad.
+  // pixels. On a window too narrow to fill (phone portrait) bands show instead of cropping the iPad.
   // SCENE and PAD match scene-wall-ext.jpg (2056 x 1108, photo at 340, 340). FOCUS: x 160 to 1215 (the speaker, 182 to
-  // 1192, centred on 687); y -271 to 705 (the plinth's bottom is about 660, so 45 units of shelf show under it for the
-  // logo's pool; round 8's bottom). The iPad's top is about -188, so the wall above it is the rest of the height. The
-  // window is the full height, with no bar.
+  // 1192, centred on 687); y -233 to 705. The iPad's top is about -188 and the plinth's bottom about 660, so the gap
+  // above the iPad and the gap below the plinth are both 45 units: the frame is balanced at any size. The bottom 705
+  // keeps the logo's pool (to photo 677) in frame. Height sets the scale on wide windows; on narrow ones the focus box
+  // is centred, so the two gaps stay equal there too.
   var SCENE = { w: 2056, h: 1108 };
   var PAD = { x: 340, y: 340 };
-  var FOCUS = { x: 160, y: -271, w: 1055, h: 976 };
+  var FOCUS = { x: 160, y: -233, w: 1055, h: 938 };
+  // Shelf top surface meets its front edge at photo y 685 (right of the speaker, from the luminance step 682 to 689 in
+  // scene-wall-ext.jpg). The credits sit just above that line.
+  var SHELF_EDGE_Y = 685;
+  var CREDIT_GAP = 6;   // px between the credits' bottom edge and the edge line; keeps the text off the thickness
   function fit() {
     var W = window.innerWidth, H = Math.max(1, window.innerHeight);
     var s = Math.min(W / FOCUS.w, H / FOCUS.h);
@@ -188,10 +191,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
     }
     var x = place(W, FOCUS.x + PAD.x, FOCUS.w, SCENE.w), y = place(H, FOCUS.y + PAD.y, FOCUS.h, SCENE.h);
     scene.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
-    // Credits: the bottom line sits 13 units above the wall/shelf line (photo y 543, right of the speaker), at the window's
-    // right. The box is translateY(-100%), so its bottom edge is the top value. The translate is -start * s, so the
-    // window y of a photo y is y + (photo y + PAD.y) * s.
-    credits.style.top = (y + (530 + PAD.y) * s) + 'px';
+    // Credits: the box is translateY(-100%), so its bottom edge is the top value. The window y of a photo y is
+    // y + (photo y + PAD.y) * s. The credits are 12 px fixed, so only the edge line scales with the camera.
+    credits.style.top = (y + (SHELF_EDGE_Y + PAD.y) * s - CREDIT_GAP) + 'px';
     scene.style.setProperty('--k', String(1 / s));
   }
   window.addEventListener('resize', fit);
