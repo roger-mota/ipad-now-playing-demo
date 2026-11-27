@@ -18,21 +18,34 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   background: #14120f url(scene-wall-ext.jpg) 0 0 / 100% 100% no-repeat; }
 #world { position: absolute; left: 340px; top: 340px; width: 1376px; height: 768px; }
 
-/* The iPad hangs flat on the wall above the speaker, with no stand. The body is 1112 x 856 units, scaled 0.70594
-   (785 units wide) from its bottom centre (680, 353). The bottom is 57 units above the speaker's back edge (410) and
-   at 353 it is also 30 above the Echo's top (about 383), because the two overlap in x. Top is about -251, in the wall
-   band. At 1440 x 900 the body is 45% of the window width. The screen is the real page at 1024 x 768. */
-#rig { position: absolute; left: 124px; top: -503px; width: 1112px; height: 856px; transform: scale(0.70594); transform-origin: 50% 100%; }
+/* The iPad is a real iPad mini 4, landscape, on the wall: body 203.2 x 134.8 mm, so 1 mm = 6.38 units. Body 1297 x 861
+   units, screen 1024 x 768 at (137, 46) (bezels 137 left and 136 right, 46 top and 47 bottom). Scaled 0.63609 (825 units
+   wide, round 9) from its bottom centre (680, 360). The bottom is 25 units above the Echo's top (385). It cannot also be
+   35 above the speaker's back edge (410) without going 11 above the Echo, so it is 50 above the speaker. Top is about -188,
+   so 20 units of wall show above it in the focus box. */
+#rig { position: absolute; left: 31.5px; top: -501px; width: 1297px; height: 861px; transform: scale(0.63609); transform-origin: 50% 100%; }
 /* Wall shadow only: offset down and blurred, and kept above y 410 so it does not read as a floor shadow on the speaker. */
-#wall-shadow { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; border-radius: 58px;
+#wall-shadow { position: absolute; left: 0; top: 0; width: 1297px; height: 861px; border-radius: 64px;
   box-shadow: 0 10px 28px rgba(20,12,4,0.28); }
-#body { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; box-sizing: border-box; border-radius: 58px;
-  background: linear-gradient(160deg, #1c1d20, #0b0b0c 55%, #060607);
-  box-shadow: inset 0 0 0 2px #2a2b2f; }
-#glass { position: absolute; left: 44px; top: 44px; width: 1024px; height: 768px; border-radius: 18px; overflow: hidden; background: #000; }
+/* The body is the space grey aluminium edge (about 6 units, 1 mm). The black front glass (#face) sits inside it. The
+   top highlight is an inset shadow, so it sits on the rim. */
+#body { position: absolute; left: 0; top: 0; width: 1297px; height: 861px; box-sizing: border-box; border-radius: 64px;
+  background: linear-gradient(180deg, #7c7f85 0%, #5d6066 50%, #44474d 100%);
+  box-shadow: inset 0 2px 1px rgba(255,255,255,0.3), inset 0 -1px 0 rgba(0,0,0,0.35), 0 0 0 1px #2b2c30; }
+#face { position: absolute; left: 6px; top: 6px; width: 1285px; height: 849px; border-radius: 58px;
+  background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.035) 42%, rgba(255,255,255,0) 54%),
+    linear-gradient(160deg, #1d1e21, #0b0b0c 55%, #060607); }
+/* The screen's corners are square on the iPad mini 4, so #glass has no radius. */
+#glass { position: absolute; left: 137px; top: 46px; width: 1024px; height: 768px; overflow: hidden; background: #000; }
 #screen { display: block; width: 1024px; height: 768px; border: 0; }
-/* Home button on the right edge, because the iPad is landscape. */
-#home { position: absolute; left: 1073px; top: 411px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a3b40; }
+/* Home button with Touch ID: a flat black disc (67 units, 10.5 mm) with a thin space grey ring, centred in the right
+   bezel (centre (1229, 430)). No icon. */
+#home { position: absolute; left: 1196px; top: 397px; width: 67px; height: 67px; box-sizing: border-box; border-radius: 50%;
+  border: 3px solid #7d8087; background: #0b0b0c; }
+/* Front camera: a 16 unit dark dot (2.5 mm), centred in the left bezel (centre (69, 431)), with a small lighter glint. */
+#camera { position: absolute; left: 61px; top: 423px; width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, rgba(150,165,190,0.5) 0, rgba(150,165,190,0) 22%),
+    radial-gradient(circle, #15171b 0, #15171b 55%, #000 100%); }
 
 /* Lights: CSS overlays in scene units, off by default, fading with opacity (transition set in .light). They sit
    under the iPad in the DOM, so the iPad paints over any glow that reaches its corner. Each light is a soft glow,
@@ -46,13 +59,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
 #dial-glow { left: 298px; top: 419px; width: 185px; height: 52px; box-sizing: border-box; border-radius: 50%;
   border: 4px solid rgba(255,255,255,0.7); filter: blur(2px);
   box-shadow: 0 0 10px 3px rgba(255,250,240,0.45), 0 0 26px 8px rgba(255,246,230,0.22); }
-/* Front: the plinth strip (x 270 to 1110, y 632 to 660, centre (690, 646)) brightens, and a warm-white spill lands on the
-   shelf below and slightly forward. The focus box ends at y 690 (about 30 units of shelf under the plinth), so the
-   spill's strongest part sits at about y 684. Screen blend lifts the oak and plinth without washing them flat. */
-#front-plinth { left: 262px; top: 620px; width: 856px; height: 52px; border-radius: 50%; mix-blend-mode: screen; filter: blur(6px);
-  background: radial-gradient(ellipse closest-side, rgba(255,244,226,0.6), rgba(255,244,226,0.3) 70%, rgba(255,244,226,0) 100%); }
-#front-spill { left: 195px; top: 638px; width: 990px; height: 92px; mix-blend-mode: screen;
-  background: radial-gradient(ellipse closest-side, rgba(255,242,220,0.75), rgba(255,242,220,0.3) 55%, rgba(255,242,220,0) 100%); }
+/* Front light, from the owner's photo of the lit Mu-so (Downloads unnamed-4.jpg). Four lights, all on the logo area:
+   #plinth-tint, a dark translucent blue over the plinth face; #logo-glow, a weak cool halo; #logo-word, a sharp lit copy
+   of the wordmark's own pixels; #logo-spill, a strong, tight pool on the shelf just below.
+   #logo-word is not a blurred blob: it shows the scene image at the wordmark, so its edges are the photo's. The filter
+   pushes the letters to white and crushes the dark plinth round them to black; with screen blend, black adds nothing.
+   The variables on :root tune them. Alpha values fade with .light. */
+:root { --logo-x: 370px; --logo-y: 648px;
+  --glow-w: 140px; --glow-h: 40px; --glow-a: 0.35;
+  --word-w: 50px; --word-h: 18px; --word-gain: 1.6; --word-contrast: 3;
+  --spill-w: 112px; --spill-h: 20px; --spill-dy: 19px; --spill-a: 1; }
+#plinth-tint { left: 270px; top: 633px; width: 840px; height: 27px; background: rgba(12,34,80,0.45); }
+#logo-glow { left: calc(var(--logo-x) - var(--glow-w) / 2); top: calc(var(--logo-y) - var(--glow-h) / 2);
+  width: var(--glow-w); height: var(--glow-h); border-radius: 50%; mix-blend-mode: screen; filter: blur(3px);
+  background: radial-gradient(ellipse closest-side, rgba(226,236,255,var(--glow-a)), rgba(226,236,255,calc(var(--glow-a) * 0.4)) 60%, rgba(226,236,255,0) 100%); }
+/* Sharp copy: the 50 x 18 box at photo (345, 639), so the wordmark (photo x 351 to 391, y 641 to 652) sits inside it.
+   The background position is the box's place in scene-wall-ext.jpg (photo plus 340). */
+#logo-word { left: calc(var(--logo-x) - var(--word-w) / 2); top: calc(var(--logo-y) - 9px);
+  width: var(--word-w); height: var(--word-h); mix-blend-mode: screen;
+  background: url(scene-wall-ext.jpg) calc(0px - var(--logo-x) - 315px) -979px / 2056px 1108px no-repeat;
+  filter: grayscale(1) brightness(var(--word-gain)) contrast(var(--word-contrast)); }
+#logo-spill { left: calc(var(--logo-x) - var(--spill-w) / 2); top: calc(var(--logo-y) + var(--spill-dy) - var(--spill-h) / 2);
+  width: var(--spill-w); height: var(--spill-h); border-radius: 50%; mix-blend-mode: screen; filter: blur(1px);
+  background: radial-gradient(ellipse closest-side, rgba(246,250,255,var(--spill-a)), rgba(230,240,255,calc(var(--spill-a) * 0.5)) 50%, rgba(214,228,255,0) 100%); }
 /* The Echo Dot is in the photo. #echo is the light ring on its top edge: the top face ellipse is centred at (1002, 398),
    about 144 x 24 units (the photo's own Echo). The ring is 150 x 26 centred there, so its arc sits on the rim.
    It is off by default (.light) and shows the blue ring and spinning arc on listening. */
@@ -78,10 +107,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
 #alexa:focus-visible { outline: calc(3px * var(--k)) solid #9fd8ff; outline-offset: calc(3px * var(--k)); }
 #alexa[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 
-/* Fixed to the window's bottom-right, outside the scene, so it does not move with the camera. Hidden until a track is known. */
-#credits { position: fixed; right: 12px; bottom: 10px; font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.78);
-  background: rgba(0,0,0,0.42); padding: 5px 10px; border-radius: 6px; }
-#credits a { color: inherit; text-decoration: underline; }
+/* Credits sit on the wall, right of the speaker, just above where the wall meets the shelf (photo y 543). Fixed to
+   the window's right, so they stay right of the speaker at both sizes (the speaker's right edge is at photo x 1192).
+   fit() sets top to 13 units above the wall line; translateY(-100%) puts the block's bottom edge there. Line-height
+   1.35 keeps the two lines apart. No box; the wall is light, so the dark brown reads on it. Hidden until a track is known. */
+#credits { position: fixed; right: 12px; top: 0; transform: translateY(-100%);
+  font-size: 12px; line-height: 1.35; text-align: right; white-space: nowrap; color: rgb(8,5,3); }
+#credits a { display: block; color: inherit; text-decoration: underline; }
 #credits a[hidden] { display: none; }
 
 /* Reduced motion: no fades, no spin. The states still change, after the same delays. */
@@ -97,13 +129,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
 <div id="world">
   <div id="dial-wash" class="light"></div>
   <div id="dial-glow" class="light"></div>
-  <div id="front-plinth" class="light"></div>
-  <div id="front-spill" class="light"></div>
+  <div id="plinth-tint" class="light"></div>
+  <div id="logo-glow" class="light"></div>
+  <div id="logo-word" class="light"></div>
+  <div id="logo-spill" class="light"></div>
   <div id="rig">
     <div id="wall-shadow"></div>
     <div id="body">
+      <div id="face"></div>
       <div id="glass"><iframe id="screen" src="screen.html" title="Now playing" allow="autoplay" scrolling="no"></iframe></div>
       <div id="home"></div>
+      <div id="camera"></div>
     </div>
   </div>
   <div id="echo" class="light">
@@ -115,30 +151,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   <button id="alexa" type="button">Alexa, play music</button>
 </div>
 </div>
+<div id="credits"><div>Song previews courtesy of Apple Music.</div><a id="store" target="_blank" rel="noopener" hidden>View in Apple Music</a></div>
 </div>
-<div id="credits">Song previews courtesy of Apple Music. <a id="store" target="_blank" rel="noopener" hidden>View in Apple Music</a></div>
 <script>
 (function () {
   'use strict';
   var scene = document.getElementById('scene');
   var screen = document.getElementById('screen');
   var store = document.getElementById('store');
+  var credits = document.getElementById('credits');
 
   var alexa = document.getElementById('alexa');
   var echo = document.getElementById('echo');
   var dialLights = ['dial-wash', 'dial-glow'].map(function (id) { return document.getElementById(id); });
-  var frontLights = ['front-plinth', 'front-spill'].map(function (id) { return document.getElementById(id); });
+  var frontLights = ['plinth-tint', 'logo-glow', 'logo-word', 'logo-spill'].map(function (id) { return document.getElementById(id); });
 
   // Camera: fit the focus box (the iPad on the wall, the speaker top, the plinth and a little shelf below it) into the
   // window, centred on it, then slide so no scene edge shows. FOCUS is in photo units, so PAD converts it to #scene
   // pixels. On a window too narrow to fill (phone
   // portrait) bands show instead of cropping the iPad.
   // SCENE and PAD match scene-wall-ext.jpg (2056 x 1108, photo at 340, 340). FOCUS: x 160 to 1215 (the speaker, 182 to
-  // 1192, centred on 687); y -281 (30 units of wall above the iPad top, about -251) to 676 (the plinth glow ends at 672,
-  // so the shelf crops just under it). The window is the full height, with no bar.
+  // 1192, centred on 687); y -271 to 705 (the plinth's bottom is about 660, so 45 units of shelf show under it for the
+  // logo's pool; round 8's bottom). The iPad's top is about -188, so the wall above it is the rest of the height. The
+  // window is the full height, with no bar.
   var SCENE = { w: 2056, h: 1108 };
   var PAD = { x: 340, y: 340 };
-  var FOCUS = { x: 160, y: -281, w: 1055, h: 957 };
+  var FOCUS = { x: 160, y: -271, w: 1055, h: 976 };
   function fit() {
     var W = window.innerWidth, H = Math.max(1, window.innerHeight);
     var s = Math.min(W / FOCUS.w, H / FOCUS.h);
@@ -150,6 +188,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
     }
     var x = place(W, FOCUS.x + PAD.x, FOCUS.w, SCENE.w), y = place(H, FOCUS.y + PAD.y, FOCUS.h, SCENE.h);
     scene.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+    // Credits: the bottom line sits 13 units above the wall/shelf line (photo y 543, right of the speaker), at the window's
+    // right. The box is translateY(-100%), so its bottom edge is the top value. The translate is -start * s, so the
+    // window y of a photo y is y + (photo y + PAD.y) * s.
+    credits.style.top = (y + (530 + PAD.y) * s) + 'px';
     scene.style.setProperty('--k', String(1 / s));
   }
   window.addEventListener('resize', fit);
