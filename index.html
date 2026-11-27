@@ -14,9 +14,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   background: #14120f url(scene-speaker.jpg) 0 0 / 100% 100% no-repeat; }
 
 /* The iPad is drawn in its own 1112 x 916 unit box (body 1112 x 856, stand 60 below) and scaled from the
-   bottom centre, which sits on the speaker's top face at scene (821, 393). The screen is the real page at
+   bottom centre, which sits on the speaker's top face at scene (800, 495); scale 0.42 = iPad body about a third of the speaker's 1442-unit width. The screen is the real page at
    1024 x 768, so the scale only changes its size, never its layout. */
-#rig { position: absolute; left: 265px; top: -523px; width: 1112px; height: 916px; transform: scale(0.356); transform-origin: 50% 100%; }
+#rig { position: absolute; left: 244px; top: -421px; width: 1112px; height: 916px; transform: scale(0.42); transform-origin: 50% 100%; }
 #body { position: absolute; left: 0; top: 0; width: 1112px; height: 856px; box-sizing: border-box; border-radius: 58px;
   background: linear-gradient(160deg, #1c1d20, #0b0b0c 55%, #060607);
   box-shadow: inset 0 0 0 2px #2a2b2f, 0 6px 18px rgba(0,0,0,0.5); }
