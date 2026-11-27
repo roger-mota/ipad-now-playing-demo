@@ -142,8 +142,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   var LRCLIB_URL = 'https://lrclib.net/api/get?';
   var PREVIEW_SECONDS = 30;
 
+  // preload none: the preview downloads on the first play, as the server-driven page did.
   var aud = new Audio();
-  aud.preload = 'auto';
+  aud.preload = 'none';
   var idx = 0;          // starts on track 1 so /now always has a title, as the real server does
   var token = 0;        // stops a slow load overwriting a newer choice
   var ready = false;    // true once the current track's preview URL is set
@@ -285,8 +286,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     var dur = isFinite(aud.duration) && aud.duration > 0 ? aud.duration : PREVIEW_SECONDS;
     return {
       connected: true, playing: !aud.paused && ready, device: null, volume: null,
-      title: t.title, artist: t.artist, album: t.album, art: cur && cur.cover ? cur.cover : null,
-      length: dur, position: aud.currentTime || 0, ts: now, server_now: now, key: t.id
+      // art is sent from the first /now: the page reads it only when the key changes, so a null here hides the cover for good.
+      // position is 0 while loading, or the new title would show the old track's bar position.
+      title: t.title, artist: t.artist, album: t.album, art: t.fallbackArt,
+      length: dur, position: ready ? (aud.currentTime || 0) : 0, ts: now, server_now: now, key: t.id
     };
   }
 
