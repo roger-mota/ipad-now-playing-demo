@@ -104,7 +104,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   background: rgba(255,255,255,0.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   color: #fff; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600;
   font-size: calc(18px * var(--k)); line-height: 1; cursor: pointer; }
-#alexa:focus-visible { outline: calc(3px * var(--k)) solid #9fd8ff; outline-offset: calc(3px * var(--k)); }
+/* Always shown, so visitors see what to press; the :focus-visible selector stays so keyboard focus still shows. */
+#alexa, #alexa:focus-visible { outline: calc(3px * var(--k)) solid #9fd8ff; outline-offset: calc(3px * var(--k)); }
 #alexa[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 
 /* Credits sit on the shelf's flat top, right of the speaker, just above its front edge (photo y 685, set in fit()).
