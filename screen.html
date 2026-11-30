@@ -45,9 +45,18 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
 #artist { position: absolute; left: 72px; top: 502px; width: 380px; font-size: 22px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
 #album { position: absolute; left: 72px; top: 536px; width: 380px; font-size: 17px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
-/* Upright phone only (class set by the message listener at the end of this file). Width stops at the lyric window's
-   left edge (500), so the title does not run under the lyrics. */
-#stage.phone #title { font-size: 46px; width: 428px; }
+/* Upright phone only (class set by the message listener at the end of this file). The title wraps within the cover's
+   width (360), and the three text lines stack in flow, so a two-line title pushes the artist and album down with it.
+   Why: a fixed top let a wrapped title run into the artist. */
+/* Relative, not static: a static block paints under the positioned glow and #shade layers, which left the title dark. */
+/* The base rules' top and left still apply to a relative box, so they are reset here and the margins place it. */
+#stage.phone #title { position: relative; top: 0; left: 0; margin: 456px 0 0 72px; font-size: 46px; width: 360px; max-width: 360px;
+  white-space: normal; line-height: normal; }
+#stage.phone #artist { position: relative; top: 0; left: 0; margin: 6px 0 0 72px; }
+#stage.phone #album { position: relative; top: 0; left: 0; margin: 8px 0 0 72px; }
+/* A two-line title pushes the album to about y 629, which sat on the scrub row at 590. The controls move down 40
+   to clear it; the bottom of the controls stays above the screen's 768 edge. */
+#stage.phone #player { top: 630px; }
 
 /* Lyric window: the current line is 44px and fully opaque. Lines are scaled to
    0.7 and faded by distance, with the window showing 2 before and 3 after. */
@@ -189,8 +198,40 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  // The server's blur48: cover downscaled to 48 px, then blurred by 3 px. Canvas is only readable when the
+  // Three passes of a box blur, each horizontal then vertical, radius 3 px. Done on the pixels because Safari
+  // ignores canvas filter, and a 48 px cover stretched without it reads as blocks. Edges clamp to the nearest pixel.
+  function boxBlur48(data, n, r) {
+    var tmp = new Uint8ClampedArray(data.length);
+    var k = 2 * r + 1;
+    for (var pass = 0; pass < 3; pass++) {
+      for (var y = 0; y < n; y++) {
+        for (var x = 0; x < n; x++) {
+          var s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+          for (var d = -r; d <= r; d++) {
+            var i = (y * n + Math.min(n - 1, Math.max(0, x + d))) * 4;
+            s0 += data[i]; s1 += data[i + 1]; s2 += data[i + 2]; s3 += data[i + 3];
+          }
+          var o = (y * n + x) * 4;
+          tmp[o] = s0 / k; tmp[o + 1] = s1 / k; tmp[o + 2] = s2 / k; tmp[o + 3] = s3 / k;
+        }
+      }
+      for (var y2 = 0; y2 < n; y2++) {
+        for (var x2 = 0; x2 < n; x2++) {
+          var t0 = 0, t1 = 0, t2 = 0, t3 = 0;
+          for (var e = -r; e <= r; e++) {
+            var j = (Math.min(n - 1, Math.max(0, y2 + e)) * n + x2) * 4;
+            t0 += tmp[j]; t1 += tmp[j + 1]; t2 += tmp[j + 2]; t3 += tmp[j + 3];
+          }
+          var p = (y2 * n + x2) * 4;
+          data[p] = t0 / k; data[p + 1] = t1 / k; data[p + 2] = t2 / k; data[p + 3] = t3 / k;
+        }
+      }
+    }
+  }
+
+  // The server's blur48: cover downscaled to 48 px, then blurred. Canvas is only readable when the
   // artwork host sends CORS (checked: is1-ssl.mzstatic.com sends Access-Control-Allow-Origin: *). Otherwise the flat base colour.
+  // getImageData throws on a tainted canvas, so it stays inside the try and falls back to glowSrc.
   function blurOf(art, base) {
     return new Promise(function (resolve) {
       if (!art) { resolve(glowSrc(base)); return; }
@@ -200,13 +241,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         try {
           var small = document.createElement('canvas');
           small.width = 48; small.height = 48;
-          small.getContext('2d').drawImage(img, 0, 0, 48, 48);
-          var out = document.createElement('canvas');
-          out.width = 48; out.height = 48;
-          var ctx = out.getContext('2d');
-          ctx.filter = 'blur(3px)';
-          ctx.drawImage(small, 0, 0);
-          resolve(out.toDataURL('image/png'));
+          var ctx = small.getContext('2d');
+          ctx.drawImage(img, 0, 0, 48, 48);
+          var px = ctx.getImageData(0, 0, 48, 48);
+          boxBlur48(px.data, 48, 3);
+          ctx.putImageData(px, 0, 0);
+          resolve(small.toDataURL('image/png'));
         } catch (e) { resolve(glowSrc(base)); }
       };
       img.onerror = function () { resolve(glowSrc(base)); };
