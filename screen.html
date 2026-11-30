@@ -382,12 +382,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   };
 
   // Called by index.html's button inside the click handler, so play() keeps the user gesture. The preview starts
-  // muted at click time; at WAKE_MS it is rewound, unmuted and the iPad shows now playing (next /now poll).
+  // The preview starts at the tap and plays on. At WAKE_MS it is unmuted and the iPad shows now playing (next /now
+  // poll). Do not rewind here: a reset at WAKE_MS made the track restart from 0:00 once the wake sequence ended.
   // Failures are kept in demoLastError, not thrown, so the page stays quiet.
   window.demoWake = function () {
     aud.volume = 0;
     play().catch(function (e) { window.demoLastError = String(e); });
-    setTimeout(function () { aud.currentTime = 0; aud.volume = 1; asleep = false; }, WAKE_MS);
+    setTimeout(function () { aud.volume = 1; asleep = false; }, WAKE_MS);
   };
   window.demoSleep = function () {
     setTimeout(function () { aud.pause(); asleep = true; }, SLEEP_MS);
