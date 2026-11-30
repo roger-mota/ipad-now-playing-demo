@@ -177,6 +177,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   var SCENE = { w: 2056, h: 1108 };
   var PAD = { x: 340, y: 340 };
   var FOCUS = { x: 160, y: -233, w: 1055, h: 938 };
+  // Phone portrait only. The iPad's title is 34 screen units, and a screen unit is 0.63609 scene units x s, so a
+  // 14 CSS px title needs s of about 0.648. PHONE_S sets 14.3 px. The screen's content runs from unit 72 to 960
+  // (888 units, 565 scene units), so a narrower window stops at W / 565 rather than cut the cover or the lyric.
+  var PHONE_S = 0.66, CONTENT_SCENE_W = 565;
   // Shelf top surface meets its front edge at photo y 685 (right of the speaker, from the luminance step 682 to 689 in
   // scene-wall-ext.jpg). The credits sit just above that line.
   var SHELF_EDGE_Y = 685;
@@ -184,6 +188,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   function fit() {
     var W = window.innerWidth, H = Math.max(1, window.innerHeight);
     var s = Math.min(W / FOCUS.w, H / FOCUS.h);
+    if (W < H) { s = Math.max(s, Math.min(PHONE_S, W / CONTENT_SCENE_W)); }
     function place(win, focusStart, focusLen, sceneLen) {
       var vis = win / s, start = focusStart + focusLen / 2 - vis / 2;
       if (vis >= sceneLen) { start = (sceneLen - vis) / 2; }
