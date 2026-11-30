@@ -45,6 +45,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
 #artist { position: absolute; left: 72px; top: 502px; width: 380px; font-size: 22px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
 #album { position: absolute; left: 72px; top: 536px; width: 380px; font-size: 17px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+/* Upright phone only (class set by the message listener at the end of this file). Width stops at the lyric window's
+   left edge (500), so the title does not run under the lyrics. */
+#stage.phone #title { font-size: 46px; width: 428px; }
 
 /* Lyric window: the current line is 44px and fully opaque. Lines are scaled to
    0.7 and faded by distance, with the window showing 2 before and 3 after. */
@@ -699,6 +702,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   tickClock();
   pollNow();
 })();
+</script>
+<script>
+// Only index.html's portrait phone layout sends this. The title is about 10 CSS px on a 390 px phone at the iPad's
+// 1024-unit layout, so it is set larger for that layout alone.
+window.addEventListener('message', function (e) {
+  if (!e.data || e.data.type !== 'layout' || e.source !== window.parent) { return; }
+  document.getElementById('stage').classList.toggle('phone', !!e.data.phone);
+});
 </script>
 </body>
 </html>

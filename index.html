@@ -177,16 +177,55 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
   var SCENE = { w: 2056, h: 1108 };
   var PAD = { x: 340, y: 340 };
   var FOCUS = { x: 160, y: -233, w: 1055, h: 938 };
-  // Phone portrait only. The iPad's title is 34 screen units, and a screen unit is 0.63609 scene units x s, so a
-  // 14 CSS px title needs s of about 0.648. PHONE_S sets 14.3 px. The screen's content runs from unit 72 to 960
-  // (888 units, 565 scene units), so a narrower window stops at W / 565 rather than cut the cover or the lyric.
+  // Portrait windows 600 px and wider (tablets) keep the zoom from 89b6071. The iPad's title is 34 screen units, and a
+  // screen unit is 0.63609 scene units x s. The screen's content runs from unit 72 to 960 (888 units, 565 scene
+  // units), so a narrower window stops at W / 565 rather than cut the cover or the lyric.
   var PHONE_S = 0.66, CONTENT_SCENE_W = 565;
+  // Upright phones (taller than wide, under 600 px wide) use fitPhone(): the hi-fi spans the window with PHONE_GAP
+  // each side, the iPad is scaled on its own to the same width, and the button drops below the photo's bottom edge.
+  // Why: the zoom cropped the hi-fi at 390 px and the button sat on the grille. HIFI is the Mu-so's left and right
+  // edges in photo units (182 to 1192, from the speaker's edge in scene-wall-ext.jpg). IPAD_BOTTOM_Y is where the
+  // rig's bottom centre sits, and the rig's transform-origin is 50% 100%, so that point stays fixed as it scales.
+  var PHONE_MAX_W = 600, PHONE_GAP = 10;
+  var HIFI = { x0: 182, x1: 1192 };
+  var IPAD_W = 1297, IPAD_H = 861, IPAD_BOTTOM_X = 680, IPAD_BOTTOM_Y = 360;
+  var SCENE_BOTTOM = 768;             // photo bottom, world units (the scene image's bottom edge)
+  var BTN_GAP = 24, BTN_H = 52;       // CSS px from the photo's bottom edge to the button, and the button's height
+  var rig = document.getElementById('rig');
   // Shelf top surface meets its front edge at photo y 685 (right of the speaker, from the luminance step 682 to 689 in
   // scene-wall-ext.jpg). The credits sit just above that line.
   var SHELF_EDGE_Y = 685;
   var CREDIT_GAP = 6;   // px between the credits' bottom edge and the edge line; keeps the text off the thickness
+  // Phone portrait: the iPad is scaled on its own so its body is W - 2 * PHONE_GAP wide; the rig's scale is relative
+  // to the scene, so it is divided by s. The group (iPad, wall, photo, button) is centred vertically.
+  function fitPhone(W, H) {
+    var s = (W - 2 * PHONE_GAP) / (HIFI.x1 - HIFI.x0);
+    var rigS = (W - 2 * PHONE_GAP) / IPAD_W / s;
+    var iPadTop = IPAD_BOTTOM_Y - IPAD_H * rigS;
+    var bandH = (SCENE_BOTTOM - iPadTop) * s;
+    var top = Math.max(0, (H - (bandH + BTN_GAP + BTN_H)) / 2);
+    var x = W / 2 - (PAD.x + (HIFI.x0 + HIFI.x1) / 2) * s;
+    var y = top - (PAD.y + iPadTop) * s;
+    scene.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+    // The iPad's centre (680) is 7 units left of the hi-fi's (687); without this shift the gaps are 7.4 and 12.6 px at 390.
+    var dx = (HIFI.x0 + HIFI.x1) / 2 - IPAD_BOTTOM_X;
+    rig.style.transform = 'translate(' + dx + 'px, 0) scale(' + rigS + ')';
+    // The button's top is in world units, so the px gap is divided by s. Its size comes from --k, set below.
+    alexa.style.top = (SCENE_BOTTOM + (BTN_GAP + BTN_H / 2) / s) + 'px';
+    credits.style.top = (y + (SHELF_EDGE_Y + PAD.y) * s - CREDIT_GAP) + 'px';
+    scene.style.setProperty('--k', String(1 / s));
+    notifyScreen(true);
+  }
+  // The screen's own layout changes only for phone portrait (its title is bigger there). The iframe's load also
+  // sends this, as a message sent before the screen's listener exists is lost.
+  function notifyScreen(phone) {
+    if (screen.contentWindow) { screen.contentWindow.postMessage({ type: 'layout', phone: phone }, '*'); }
+  }
   function fit() {
     var W = window.innerWidth, H = Math.max(1, window.innerHeight);
+    if (W < H && W < PHONE_MAX_W) { fitPhone(W, H); return; }
+    rig.style.transform = '';
+    alexa.style.top = '';
     var s = Math.min(W / FOCUS.w, H / FOCUS.h);
     if (W < H) { s = Math.max(s, Math.min(PHONE_S, W / CONTENT_SCENE_W)); }
     function place(win, focusStart, focusLen, sceneLen) {
@@ -201,8 +240,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
     // y + (photo y + PAD.y) * s. The credits are 12 px fixed, so only the edge line scales with the camera.
     credits.style.top = (y + (SHELF_EDGE_Y + PAD.y) * s - CREDIT_GAP) + 'px';
     scene.style.setProperty('--k', String(1 / s));
+    notifyScreen(false);
   }
   window.addEventListener('resize', fit);
+  screen.addEventListener('load', function () { notifyScreen(window.innerWidth < window.innerHeight && window.innerWidth < PHONE_MAX_W); });
   fit();
 
   // "Alexa, play music" and "Alexa, stop" run the same sequence in reverse. Times are ms from the click.
