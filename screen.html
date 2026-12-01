@@ -45,18 +45,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
 #artist { position: absolute; left: 72px; top: 502px; width: 380px; font-size: 22px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
 #album { position: absolute; left: 72px; top: 536px; width: 380px; font-size: 17px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
-/* Upright phone only (class set by the message listener at the end of this file). The title wraps within the cover's
-   width (360), and the three text lines stack in flow, so a two-line title pushes the artist and album down with it.
-   Why: a fixed top let a wrapped title run into the artist. */
-/* Relative, not static: a static block paints under the positioned glow and #shade layers, which left the title dark. */
-/* The base rules' top and left still apply to a relative box, so they are reset here and the margins place it. */
-#stage.phone #title { position: relative; top: 0; left: 0; margin: 456px 0 0 72px; font-size: 46px; width: 360px; max-width: 360px;
-  white-space: normal; line-height: normal; }
-#stage.phone #artist { position: relative; top: 0; left: 0; margin: 6px 0 0 72px; }
-#stage.phone #album { position: relative; top: 0; left: 0; margin: 8px 0 0 72px; }
-/* A two-line title pushes the album to about y 629, which sat on the scrub row at 590. The controls move down 40
-   to clear it; the bottom of the controls stays above the screen's 768 edge. */
-#stage.phone #player { top: 630px; }
 
 /* Lyric window: the current line is 44px and fully opaque. Lines are scaled to
    0.7 and faded by distance, with the window showing 2 before and 3 after. */
@@ -385,16 +373,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   // The preview starts at the tap and plays on. At WAKE_MS it is unmuted and the iPad shows now playing (next /now
   // poll). Do not rewind here: a reset at WAKE_MS made the track restart from 0:00 once the wake sequence ended.
   // Failures are kept in demoLastError, not thrown, so the page stays quiet.
+  // Muted with `muted`, not `volume`: iOS Safari ignores volume, so the music was audible at the tap on phones.
   window.demoWake = function () {
-    aud.volume = 0;
+    aud.muted = true;
     play().catch(function (e) { window.demoLastError = String(e); });
-    setTimeout(function () { aud.volume = 1; asleep = false; }, WAKE_MS);
+    setTimeout(function () { aud.muted = false; asleep = false; }, WAKE_MS);
   };
   window.demoSleep = function () {
     setTimeout(function () { aud.pause(); asleep = true; }, SLEEP_MS);
   };
   window.demoState = function () {
-    return { paused: aud.paused, currentTime: aud.currentTime, volume: aud.volume, asleep: asleep, ready: ready };
+    return { paused: aud.paused, currentTime: aud.currentTime, volume: aud.volume, muted: aud.muted, asleep: asleep, ready: ready };
   };
 
   selectTrack(0, false);
@@ -743,14 +732,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   tickClock();
   pollNow();
 })();
-</script>
-<script>
-// Only index.html's portrait phone layout sends this. The title is about 10 CSS px on a 390 px phone at the iPad's
-// 1024-unit layout, so it is set larger for that layout alone.
-window.addEventListener('message', function (e) {
-  if (!e.data || e.data.type !== 'layout' || e.source !== window.parent) { return; }
-  document.getElementById('stage').classList.toggle('phone', !!e.data.phone);
-});
 </script>
 </body>
 </html>

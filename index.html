@@ -214,12 +214,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
     alexa.style.top = (SCENE_BOTTOM + (BTN_GAP + BTN_H / 2) / s) + 'px';
     credits.style.top = (y + (SHELF_EDGE_Y + PAD.y) * s - CREDIT_GAP) + 'px';
     scene.style.setProperty('--k', String(1 / s));
-    notifyScreen(true);
-  }
-  // The screen's own layout changes only for phone portrait (its title is bigger there). The iframe's load also
-  // sends this, as a message sent before the screen's listener exists is lost.
-  function notifyScreen(phone) {
-    if (screen.contentWindow) { screen.contentWindow.postMessage({ type: 'layout', phone: phone }, '*'); }
   }
   function fit() {
     var W = window.innerWidth, H = Math.max(1, window.innerHeight);
@@ -240,10 +234,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; col
     // y + (photo y + PAD.y) * s. The credits are 12 px fixed, so only the edge line scales with the camera.
     credits.style.top = (y + (SHELF_EDGE_Y + PAD.y) * s - CREDIT_GAP) + 'px';
     scene.style.setProperty('--k', String(1 / s));
-    notifyScreen(false);
   }
   window.addEventListener('resize', fit);
-  screen.addEventListener('load', function () { notifyScreen(window.innerWidth < window.innerHeight && window.innerWidth < PHONE_MAX_W); });
   fit();
 
   // "Alexa, play music" and "Alexa, stop" run the same sequence in reverse. Times are ms from the click.
